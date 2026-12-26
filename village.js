@@ -1,5 +1,6 @@
 // Mallowreed: the farming village upriver. Places, things to gather, and its geometry.
 import * as THREE from 'three';
+import { DOORS, KEEPERS } from './rooms.js';
 
 export const MANOR = { x: 60, z: -158 }, POND = { x: -44, z: -118 };
 export const LANES = [{ w: 3, p: [[-52, -146], [-84, -146], [-100, -145], [-131, -143]] }, { w: 2.5, p: [[-104, -145], [-111, -126]] }, { w: 2.5, p: [[-108, -145], [-116, -160]] }, { w: 3, p: [[24, -133], [50, -132], [62, -125]] }, { w: 4, p: [[22, -146], [-52, -146]] }, { w: 4, p: [[22, -150], [42, -157], [53, -158]] }, { w: 3.5, p: [[23, -128], [-1, -128]] }, { w: 3, p: [[-30, -146], [-30, -128]] }];
@@ -15,11 +16,13 @@ export const NODES = [
 ];
 // places to make things
 export const STATIONS = [
+  ...DOORS,
   { station: 'cook', label: 'Cook at the stove', x: 64.6, z: -153.6, y: 1.2, to: [62.8, -153.6] },
   { station: 'cook', label: 'Cook at the hearth', x: 46, z: 19.6, y: .8, to: [46.5, 21.5] },
   { station: 'smith', label: 'Use the anvil', x: -37.4, z: 24.9, y: 1, to: [-37.5, 23.4] },
 ];
 export const VILLAGERS = [
+  ...KEEPERS,
   { x: -67.5, z: -142.5, ry: 1.2, id: 'warden', name: 'Sefa, wood warden', shirt: '#4f7f78' },
   { x: 31.5, z: -147.5, ry: -1.2, id: 'trade', name: 'Mab, trader', shirt: '#d9a441' },
   { x: 19.5, z: 27.5, ry: 2.8, id: 'trade', name: 'Corin, trader', shirt: '#7a5a9a' },

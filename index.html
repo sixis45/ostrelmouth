@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Hasarock</title>
-<meta name="claude:search" content="Hasarock is an original low-poly medieval harbour city in 3D, in the chunky style of old online fantasy games. Turn the whole city from above, or walk its streets, bridges and quay as a small character, talk to townsfolk, fish, chop, mine, farm, cook, smith, trade and fight creatures from a starter village, do a first quest, step inside the inn, hear original medieval music, pick landmarks to visit and change the hour from day to lamplit night.">
+<meta name="claude:search" content="Hasarock is an original low-poly medieval harbour city in 3D, in the chunky style of old online fantasy games. Turn the whole city from above, or walk its streets, bridges and quay as a small character, talk to townsfolk, fish, chop, mine, farm, cook, smith, shop, bank and fight creatures from a starter village, do a first quest, step inside the inn, hear original medieval music, pick landmarks to visit and change the hour from day to lamplit night.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@700&family=Grenze:wght@400;600&display=swap">
 <style>
@@ -36,20 +36,23 @@ select{font-size:17px;background:#4a4339;color:var(--pale);padding:0 12px}
 .ready #load{display:none}
 :focus-visible{outline:3px solid var(--coral);outline-offset:3px}#walk:focus-visible{outline-color:#fff}
 h2{margin:0;font-size:20px;line-height:1.2}ul{list-style:none;margin:0;padding:0}.sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
-#panel[hidden],#talk[hidden],#act[hidden],#toast[hidden]{display:none}
+#sheet[hidden],#panel[hidden],#talk[hidden],#act[hidden],#toast[hidden]{display:none}
 #hud{position:fixed;left:20px;top:calc(clamp(38px,6vw,64px) + 24px);pointer-events:none;max-width:calc(100vw - 270px)}#goal{margin:0 0 6px;padding:3px 10px;background:#37322bd9;width:fit-content}
 #hp{position:relative;width:170px;height:26px;background:#5a2a22;border:2px solid #2a251f}#hpb{position:absolute;inset:0 auto 0 0;background:#5f8f45}#hpn{position:absolute;inset:0;text-align:center;line-height:22px;font-size:16px;text-shadow:0 1px 2px #000}
 #hits{position:fixed;inset:0;overflow:hidden;pointer-events:none}.foe{position:absolute;left:0;top:0;width:54px;height:8px;background:#7a2f26;border:1px solid #2a251f}.foe[hidden]{display:none}.foe i{display:block;height:100%;background:#7fae4f}
 #hits b{position:absolute;transform:translate(-50%,-50%);padding:0 8px;font-size:19px;border:2px solid #2a251f;animation:pop .9s forwards}.mine{background:#d9643f;color:#2a0f08}.theirs{background:#7a2f26}.miss{background:#4f6f78}@keyframes pop{70%{opacity:1}to{opacity:0;margin-top:-34px}}@media(prefers-reduced-motion:reduce){#hits b{animation:none}}
 [data-mode=view] #hud,[data-mode=view] #act{display:none}
-#panel,#talk{position:fixed;background:var(--pale);color:var(--deep);border:7px solid #6a6152;outline:3px solid #2a251f;padding:14px 16px}
+#panel,#talk,#sheet{position:fixed;background:var(--pale);color:var(--deep);border:7px solid #6a6152;outline:3px solid #2a251f;padding:14px 16px}
 #panel{right:16px;bottom:96px;width:264px}#slots{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:8px 0 14px}#slots li{position:relative;aspect-ratio:1;display:grid;place-items:center;background:#cbb888;box-shadow:inset 2px 2px 0 #0003}#slots button{position:absolute;inset:0;width:100%;min-height:0;padding:0;border:0;background:#dcc47a;color:inherit;display:grid;place-items:center}#slots svg{width:30px;height:30px}#slots b{position:absolute;right:3px;bottom:0;font-size:15px}
 #skills{display:grid;grid-template-columns:1fr 1fr;column-gap:14px}#skills li{display:grid;grid-template-columns:1fr auto;padding-top:6px}#skills i{grid-column:1/-1;height:8px;background:#b8a472}#skills u{display:block;height:100%;background:#3f7f86}
 #talk{left:50%;bottom:104px;transform:translateX(-50%);width:min(520px,calc(100vw - 32px));z-index:2}#speech{margin:6px 0 12px;font-size:19px;font-weight:400}#choices{display:flex;flex-wrap:wrap;gap:8px}#choices button{background:#4a4339;color:var(--pale);padding:0 16px}
+#sheet{left:50%;bottom:104px;transform:translateX(-50%);width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 130px);z-index:2;display:flex;flex-direction:column}#sheetnote{margin:4px 0 8px;font-weight:400}#rows{overflow-y:auto;flex:1}
+#rows li{display:flex;align-items:center;gap:10px;padding:5px 0;border-top:2px solid #cbb888}#rows svg,#rows i{flex:none;width:34px;height:34px}#rows div{flex:1}#rows div b,#rows div span{display:block;line-height:1.15}#rows div span{font-weight:400;font-size:16px}
+#sheet button{background:#4a4339;color:var(--pale);padding:0 12px}#sheet button:disabled{background:#b8a472;color:#5d5340;cursor:default;box-shadow:none;border-color:#9a8a5e}#sheetfoot{display:flex;flex-wrap:wrap;gap:8px;padding-top:10px}
 #act{position:fixed;left:50%;bottom:146px;transform:translateX(-50%);background:var(--pale);color:var(--deep);padding:0 22px;font-size:19px}
 #toast{position:fixed;left:50%;top:24%;transform:translateX(-50%);margin:0;padding:6px 16px;background:#37322be6;font-size:20px;white-space:nowrap;pointer-events:none}
 #fade{position:fixed;inset:0;background:#1a1713;opacity:0;pointer-events:none;transition:opacity .6s}#fade.on{opacity:1}
-@media(max-width:640px){#hud{left:14px;font-size:15px;max-width:calc(100vw - 150px)}#panel,#talk{bottom:176px}#panel{z-index:1}#act{bottom:188px}#bar{padding:10px 12px;gap:8px}#walk,select{flex:1 1 30%;padding:0 8px}#bar label{flex-basis:100%}#hint{left:12px;bottom:122px;font-size:15px}#note{bottom:165px}header{left:14px}}
+@media(max-width:640px){#hud{left:14px;font-size:15px;max-width:calc(100vw - 150px)}#panel,#talk,#sheet{bottom:176px}#sheet{max-height:calc(100dvh - 200px)}#panel{z-index:1}#act{bottom:188px}#bar{padding:10px 12px;gap:8px}#walk,select{flex:1 1 30%;padding:0 8px}#bar label{flex-basis:100%}#hint{left:12px;bottom:122px;font-size:15px}#note{bottom:165px}header{left:14px}}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
 </head>
@@ -73,6 +76,7 @@ h2{margin:0;font-size:20px;line-height:1.2}ul{list-style:none;margin:0;padding:0
 <button id="act" hidden></button>
 <section id="panel" aria-label="Pack and skills" hidden><h2>Pack</h2><ul id="slots"></ul><h2>Skills</h2><ul id="skills"></ul></section>
 <section id="talk" role="dialog" aria-labelledby="speaker" hidden><h2 id="speaker"></h2><p id="speech"></p><div id="choices"></div></section>
+<section id="sheet" role="dialog" aria-labelledby="sheetname" hidden><h2 id="sheetname"></h2><p id="sheetnote"></p><ul id="rows"></ul><div id="sheetfoot"></div></section>
 <div id="fade"></div>
 <div id="load">Raising the city walls…</div>
 <script type="module" src="main.js"></script>

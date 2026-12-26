@@ -24,6 +24,7 @@ export const FOES = {
     for (let i = 0; i < 9; i++) B.cyl(Math.sin(i * .7) * 1.2, 1.55, Math.cos(i * .7) * 1.2, .22, 0, .7, 4, i % 2 ? '#4f8a3c' : '#8c8577');
   } },
 };
+const FOOD = ['smoked', 'pie', 'draught'];
 const DENS = [['hog', 5, -92, -143, 8], ['moth', 5, -112, -122, 8], ['thief', 3, -117, -164, 8], ['boss', 1, -135, -143, 3]];
 
 // api: scene, me, project, game, walkTo, stopWalk, fade
@@ -54,10 +55,10 @@ export function startFight(api) {
   }
   function fall() {
     down = true; target = null; api.stopWalk(); for (const f of foes) f.angry = false; game.toast('You are knocked out…');
-    api.fade(() => { me.x = 24.5; me.z = -138.5; hp = full(); down = false; drawHp(); game.toast('You wake beside the well, sore but whole.'); });
+    api.fade(() => { me.x = 24.5; me.z = -138.5; hp = full(); down = false; drawHp(); const lost = Math.floor((S.pack.coin || 0) / 4); if (lost) { S.pack.coin -= lost; game.refresh(); } game.toast(lost ? `You wake by the well, ${game.count('coin', lost)} lighter.` : 'You wake beside the well, sore but whole.'); });
   }
-  function eat() { const k = ['smoked', 'pie'].find(k => S.pack[k]); if (k) use(k); }
-  function use(k) { const heal = { smoked: 8, pie: 15 }[k]; if (!heal || !S.pack[k]) return; if (hp >= full()) { game.toast('You are already at full health.'); return; } S.pack[k]--; hp = Math.min(full(), hp + heal); game.toast(`You eat the ${game.item(k)}. +${heal} health`); game.refresh(); drawHp(); }
+  function eat() { const k = FOOD.find(k => S.pack[k]); if (k) use(k); }
+  function use(k) { const heal = { smoked: 8, pie: 15, draught: 25 }[k]; if (!heal || !S.pack[k]) return; if (hp >= full()) { game.toast('You are already at full health.'); return; } S.pack[k]--; hp = Math.min(full(), hp + heal); game.toast(`You ${k === 'draught' ? 'drink' : 'eat'} the ${game.item(k)}. +${heal} health`); game.refresh(); drawHp(); }
 
   function update(dt, active) {
     hunted = false;
@@ -73,7 +74,7 @@ export function startFight(api) {
           if (d > reach) move(f, me.x, me.z, dt); else {
             face(f, dx, dz, dt);
             if (f.hit <= 0) {
-              f.hit = T.rate; f.lunge = 1; const hits = Math.random() < clamp(.62 - .03 * (lvl('Toughness') - T.lvl) - (S.pack.shield ? .14 : 0), .15, .85), n = hits ? roll(1, T.max) : 0;
+              f.hit = T.rate; f.lunge = 1; const hits = Math.random() < clamp(.62 - .03 * (lvl('Toughness') - T.lvl) - (S.pack.bulwark ? .22 : S.pack.shield ? .14 : 0), .15, .85), n = hits ? Math.max(1, roll(1, T.max) - (S.pack.scale ? 2 : S.pack.quilt ? 1 : 0)) : 0;
               splat(me.x, me.y + 2.2, me.z, n, false); if (n) { hp -= n; game.gain('Toughness', n * 4); drawHp(); if (hp <= 0) { fall(); } } if (!target && !api.walking()) attack(f);
             }
           }
@@ -92,16 +93,16 @@ export function startFight(api) {
       else {
         me.path = []; api.look(f.x, f.z, dt); striking = true;
         if (hitIn <= 0) {
-          hitIn = 1.5; f.angry = true; const c = lvl('Combat'), n = Math.random() < clamp(.68 + .03 * (c - f.T.lvl) + (S.pack.sword ? .08 : 0), .35, .96) ? roll(1, 2 + Math.floor(c * .6) + (S.pack.sword ? 3 : 0)) : 0;
+          hitIn = 1.5; f.angry = true; const c = lvl('Combat'), n = Math.random() < clamp(.68 + .03 * (c - f.T.lvl) + (S.pack.steel ? .12 : S.pack.sword ? .08 : 0), .35, .96) ? roll(1, 2 + Math.floor(c * .6) + (S.pack.steel ? 6 : S.pack.sword ? 3 : 0)) : 0;
           splat(f.x, ground(f.x, f.z) + f.T.tall, f.z, n, true); f.hp -= n; if (n) game.gain('Combat', Math.min(n, f.hp + n) * 5); if (f.hp <= 0) beaten(f); else game.refresh();
         }
       }
     }
-    if (!hunted && !target && hp < full()) { rest += dt; if (rest > 2.5) { rest = 0; hp = Math.min(full(), hp + 1); drawHp(); } }
+    if (!hunted && !target && hp < full()) { rest += dt; if (rest > (S.pack.charm ? 1.25 : 2.5)) { rest = 0; hp = Math.min(full(), hp + 1); drawHp(); } }
   }
   let striking = false; drawHp();
   function near() {
-    if (hunted && hp < full() * .6 && (S.pack.smoked || S.pack.pie)) return { label: `Eat ${game.item(S.pack.smoked ? 'smoked' : 'pie')}`, d: 0, go: eat };
+    if (hunted && hp < full() * .6 && FOOD.some(k => S.pack[k])) return { label: `${S.pack.smoked || S.pack.pie ? 'Eat' : 'Drink'} ${game.item(FOOD.find(k => S.pack[k]))}`, d: 0, go: eat };
     if (target) return null; let best = null; for (const f of foes) if (!(f.dead > 0)) { const d = Math.hypot(f.x - me.x, f.z - me.z); if (d < 7 && (!best || d < best.d)) best = { label: `Fight ${f.T.name}`, d, go: () => attack(f) }; } return best;
   }
   function pick(ray, P) { let hit = null, best = 1; for (const f of foes) if (!(f.dead > 0)) { const d = ray.distanceToPoint(P.set(f.x, f.mesh.position.y + (f.T.tall - (f.T.fly || 0)) * .45, f.z)) / f.T.size; if (d < best && Math.hypot(f.x - me.x, f.z - me.z) < 45) { best = d; hit = f; } } return hit; }

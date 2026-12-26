@@ -2,6 +2,7 @@
 // x runs east, z runs south, 1 unit = 1 metre.
 import * as THREE from 'three';
 import { buildVillage, fitManor, vacant, LANES, LAND_RECT, MANOR, POND } from './village.js';
+import { BANK, ARMS, WARES, HOLD, inHold, fitBank, fitArms, fitWares, buildHold } from './rooms.js';
 
 /* ---------- helpers ---------- */
 let seed = 7411;
@@ -42,7 +43,10 @@ export const PLACES = [
   { id: 'thorn', name: 'The Thornwood', x: -108, z: -146, h: 10, far: 74, to: [-81, -146], say: 'Dangerous. Bramblehogs first, thieves deeper in, and something old at the back.' },
   { id: 'manor', name: 'Reed Manor', x: 60, z: -158, h: 17, to: [57, -158], say: 'Perrin the cook could use some help in the kitchen.' },
   { id: 'bell', name: 'Tidebell Tower', x: 22, z: 14, h: 37, to: [22, 23], say: 'The clock in the market square shows the hour you set.' },
-  { id: 'hold', name: 'Threehorn Hold', x: 64, z: -44, h: 48, to: [59.5, -42.5], say: 'Three towers on the hill, joined around one courtyard.' },
+  { id: 'bank', name: 'Hasarock Bank', x: 4, z: 30, h: 15, to: [7, 30], say: 'Coins and goods kept here are safe, whatever happens to you.' },
+  { id: 'arms', name: 'The Arms Hall', x: 36, z: 53, h: 15, to: [34, 53], say: 'Dorrit sells blades and shields. Ulf sells coats that stop them.' },
+  { id: 'wares', name: 'Bolt and Bottle', x: 8, z: 53, h: 15, to: [10, 53], say: 'Clothes on one side, charms and draughts on the other.' },
+  { id: 'hold', name: 'Threehorn Hold', x: 64, z: -44, h: 48, to: [59.5, -42.5], say: 'Three towers around one courtyard. The keep door is open to visitors.' },
   { id: 'abbey', name: 'Lantern Abbey', x: -61, z: -47, h: 31, to: [-46, -44], say: 'Twin spires and a round window on the west bank.' },
   { id: 'guild', name: "Weavers' Hall", x: 1, z: -8, h: 19, to: [6, 1], say: 'The cloth traders meet under the long blue roof.' },
   { id: 'dome', name: 'The Star House', x: 41, z: -14, h: 17, to: [38, -5], say: 'A copper dome with a slot cut for the telescope.' },
@@ -59,7 +63,7 @@ export const flames = [];
 const canopy = [];                  // [x, z, radius, top] of trees, so the camera can rise over them
 const solids = [];                  // things you cannot walk through
 const keepClear = [
-  [22, 14, 18], [64, -44, 24], [-63, -47, 18], [1, -8, 12], [41, -14, 8], [-64, -8, 10], [-65, 32, 13], [-36, 25, 8], [46, 26, 10.5],
+  [22, 14, 18], [64, -44, 24], [-63, -47, 18], [1, -8, 12], [41, -14, 8], [-64, -8, 10], [-65, 32, 13], [-36, 25, 8], [46, 26, 10.5], [BANK.x, BANK.z, 10.5], [ARMS.x, ARMS.z, 10.5], [WARES.x, WARES.z, 10.5],
   [24, -82, 9], [-78, 10, 9], [89, 12.5, 9],
 ];
 
@@ -94,11 +98,12 @@ export function land(x, z) {
   return h;
 }
 // Raised surfaces to walk on above water
-// buildings you can walk into, both 11 m deep and 15 m wide with the door facing west
-export const ROOMS = [{ x: 46, z: 26 }, MANOR];
-export const roomAt = (x, z) => ROOMS.findIndex(r => Math.abs(x - r.x) < 5.4 && Math.abs(z - r.z) < 7.4);
+// buildings you can walk into, both 11 m deep and 15 m wide with the door facing west, or east where face is 1
+export const ROOMS = [{ x: 46, z: 26 }, MANOR, BANK, ARMS, WARES];
+export const roomAt = (x, z) => inHold(x, z) ? ROOMS.length : ROOMS.findIndex(r => Math.abs(x - r.x) < 5.4 && Math.abs(z - r.z) < 7.4);
 const decks = [
   ...ROOMS.map(r => ({ x0: r.x - 5.7, x1: r.x + 5.7, z0: r.z - 7.7, z1: r.z + 7.7, y: () => .14 })),
+  { x0: HOLD.x0, x1: HOLD.x1, z0: HOLD.z0, z1: HOLD.z1, y: () => .14 },
   { x0: -7, x1: -1, z0: -130, z1: -126, y: () => .12 },
   ...BRIDGES.map(b => { const cx = riverX(b.z); return { x0: cx - 11, x1: cx + 11, z0: b.z - b.w / 2, z1: b.z + b.w / 2, y: x => .15 + b.rise * (1 - ((x - cx) / 11) ** 2) }; }),
   { x0: 57.2, x1: 62.8, z0: 73, z1: 118, y: () => .15 },
@@ -348,6 +353,7 @@ export function buildCity() {
     M.cyl(0, -2, 0, 5.2, 4.8, 26, 6, '#d2a088').cyl(0, 24, 0, 5.6, 5.6, .9, 6, STONE2).cyl(0, 24.9, 0, 5.7, 0, 10, 6, COPPER).cyl(0, 34.5, 0, .1, .1, 3, 5, DARK).box(1.1, 36, 0, 2.1, 1.2, .06, RED);
     for (let i = 0; i < 6; i++) { const t = (i + .5) * Math.PI / 3; for (const yy of [5, 11, 17]) G.cyl(Math.sin(t) * 4.25, yy, Math.cos(t) * 4.25, .55, .55, 2.6, 6, '#ffd58a'); M.cyl(Math.sin(t) * 4.5, 0, Math.cos(t) * 4.5, .7, .4, 9, 5, STONE2); }
     solid(M, 0, 0, 9.4, 9.4, 25);
+    M.at(62.35, y, -44, -Math.PI / 2); M.box(0, 0, -.6, 3, 4, 1.6, STONE2).box(0, 0, .25, 2, 3, .2, WOOD).box(.6, 1.3, .38, .2, .2, .1, '#c99a3d').box(0, 0, .8, 3, .15, 1.4, STONE);
   }
 
   /* Lantern Abbey, front to the east */
@@ -427,8 +433,8 @@ export function buildCity() {
   /* The Gilded Eel */
   // Ground floor is cut at 1.3 m: everything above sits in a `lid` that is hidden while you are inside.
   const lids = [], F = new Mesher();
-  function shell({ x: X, z: Z }, { wall, stone, tile, sign, thick = STONE2 }) {
-    const U = new Mesher(), V = new Mesher(), R = -Math.PI / 2; [M, G, U, V, F].forEach(m => m.at(X, 0, Z, R)); lids[ROOMS.findIndex(r => r.x === X)] = [U, V];
+  function shell({ x: X, z: Z, face = -1 }, { wall, stone, tile, sign, thick = STONE2 }) {
+    const U = new Mesher(), V = new Mesher(), R = face * Math.PI / 2; [M, G, U, V, F].forEach(m => m.at(X, 0, Z, R)); lids[ROOMS.findIndex(r => r.x === X)] = [U, V];
     M.box(0, -1, 0, 15.4, 1.12, 11.4, thick);
     for (let i = 0; i < 15; i++) M.box(-7 + i, .1, 0, .96, .04, 10.8, i % 2 ? PLANK : '#8b6846');
     // [centre x, centre z, width, depth] of each wall; the door is a 2 m gap in the front
@@ -440,13 +446,16 @@ export function buildCity() {
     U.box(0, 3, 0, 16, 5.4, 12, wall); for (const y of [2.9, 5.6, 8.3]) U.box(0, y, 0, 16.2, .26, 12.2, sign ? WOOD : stone);
     for (let f = 0; f < 2; f++) for (let i = 0; i < 6; i++) { const x = -6.6 + i * 2.64, y = 3.9 + f * 2.7; pane(x, y, 5.95); pane(x, y, -5.95); if (sign) U.box(x - 1.32, 3 + f * 2.7, 6, .2, 2.7, .2, WOOD); if (i < 3) for (const k of [-1, 1]) pane(k * 7.95, y, -3.4 + i * 3.4, true); }
     U.roof(0, 8.4, 0, 16, 6, 12, tile, wall, .6).box(-6.9, 8.4, 0, 1.6, 7, 1.8, STONE2).box(-6.9, 15.4, 0, 2, .3, 2.2, DARK);
-    if (sign) U.box(3, 3.3, 7, .14, .14, 2.2, DARK).box(3, 1.9, 7.3, .12, 1.4, 1.4, '#2f7f86').box(3, 2.4, 7.3, .2, .35, 1, '#f2d27a');
+    if (sign) U.box(3, 3.3, 7, .14, .14, 2.2, DARK).box(3, 1.9, 7.3, .12, 1.4, 1.4, sign === true ? '#2f7f86' : sign).box(3, 2.4, 7.3, .2, .35, 1, '#f2d27a');
     else { // porch and ivy
       for (const k of [-1, 1]) U.box(k * 1.9, 1.3, 7.2, .35, 1.6, .35, stone), M.box(k * 1.9, 0, 7.2, .35, 1.3, .35, stone), solid(M, k * 1.9, 7.2, .3, .3, .1); U.roof(0, 2.9, 6.7, 4.6, 1.4, 2.4, tile, wall, .2);
       for (let i = 0; i < 26; i++) U.box(-7.4 + (i % 5) * .7 + (i % 3) * .2, 3 + Math.floor(i / 5) * .95, 6.05, .75, .85, .14, i % 2 ? '#4f8a3c' : '#639a3f');
     }
   }
   fitManor((shell(MANOR, { wall: '#d8c3a0', stone: '#b9b3a3', tile: '#7d4a3e' }), { M, F, solid, flames, room: MANOR }));
+  shell(BANK, { wall: '#d9dcc8', stone: STONE, tile: '#35586f', sign: '#c99a3d' }); fitBank({ M, F, solid });
+  shell(ARMS, { wall: '#c9b48f', stone: STONE2, tile: '#5a4038', sign: '#b4564a' }); fitArms({ M, F, solid });
+  shell(WARES, { wall: '#efd9cf', stone: STONE, tile: '#5d4a6e', sign: '#7a5a9a' }); fitWares({ M, F, solid });
   /* the inn */
   {
     const X = 46, Z = 26; shell(ROOMS[0], { wall: '#e3a988', stone: STONE, tile: '#46637f', sign: true });
@@ -558,7 +567,8 @@ export function buildCity() {
   const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true }), glow = G.mesh(glowMat); glow.castShadow = glow.receiveShadow = false; group.add(glow);
   const covers = lids.map(([U, V]) => { const g = new THREE.Group(), glass = V.mesh(glowMat); glass.castShadow = false; g.add(U.mesh(city.material), glass); group.add(g); return g; });
   moving.fire = F.mesh(new THREE.MeshBasicMaterial({ vertexColors: true })); moving.fire.castShadow = false; group.add(moving.fire);
-  return { group, lids: covers, moving, glowMat, homes: homes.length, tris: M.pos.length / 9 };
+  const hold = buildHold({ Mesher, solid, material: city.material, fireMat: moving.fire.material });
+  return { group, hold, lids: covers, moving, glowMat, homes: homes.length, tris: M.pos.length / 9 };
 }
 
 /* ---------- walking grid ---------- */
@@ -577,7 +587,7 @@ export function buildGrid() {
   }
   for (const [x, z, r, top] of canopy) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const c = cell(x + i, z + j); if (c >= 0 && i * i + j * j <= r * r) leaves[c] = Math.max(leaves[c], top); }
   // close every pocket that cannot be reached from the market
-  const seen = new Uint8Array(N * N), q = [cell(22, 24)]; seen[q[0]] = 1;
+  const seen = new Uint8Array(N * N), q = [cell(22, 24), cell(...HOLD.door)]; for (const c of q) seen[c] = 1;
   for (let i = 0; i < q.length; i++) for (const d of [1, -1, N, -N]) { const c = q[i] + d; if (!seen[c] && !shut[c]) { seen[c] = 1; q.push(c); } }
   for (let c = 0; c < N * N; c++) if (!seen[c]) shut[c] = 1;
 }

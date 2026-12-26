@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { buildCity, buildGrid, ground, route, nearestOpen, mid, cell, shut, tops, leaves, PLACES, spots, lamps, flames, rnd, N, HALF, Mesher, openRoom, roomAt, villageSpots } from './city.js';
 import { NODES, VILLAGERS, STATIONS } from './village.js';
+import { HOLD, inHold, holdFlames } from './rooms.js';
 import { startGame } from './quest.js';
 import { startFight } from './fight.js';
 import { play, setTune } from './music.js';
@@ -16,7 +17,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(48, 1, .5, 1400);
 scene.fog = new THREE.Fog('#ffffff', 160, 640);
 
-const { group, lids, moving, glowMat } = buildCity(); scene.add(group); buildGrid(); openRoom(-1);
+const { group, hold, lids, moving, glowMat } = buildCity(); scene.add(group, hold); buildGrid(); renderer.setClearColor('#1d1916'); openRoom(-1);
 
 /* ---------- sky, water, light ---------- */
 const sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 24, 12), new THREE.ShaderMaterial({
@@ -40,7 +41,7 @@ const halo = (() => {
   r.addColorStop(0, 'rgba(255,205,120,.9)'); r.addColorStop(.25, 'rgba(255,175,85,.35)'); r.addColorStop(1, 'rgba(255,150,60,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
   const geo = new THREE.BufferGeometry().setFromPoints([...lamps, ...flames].map(p => new THREE.Vector3(...p)));
   const m = new THREE.PointsMaterial({ map: new THREE.CanvasTexture(c), size: 5, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: false });
-  scene.add(new THREE.Points(geo, m)); return m;
+  m.points = new THREE.Points(geo, m); scene.add(m.points); return m;
 })();
 const beam = new THREE.Mesh(new THREE.CylinderGeometry(.6, 9, 90, 12, 1, true).translate(0, -45, 0).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffe9a8', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }));
 beam.position.set(60, 23, 113); scene.add(beam);
@@ -99,12 +100,12 @@ const me = people[0];
 function put(k, j, x, y, z, rx = 0) { dummy.position.set(x, y, z); dummy.rotation.set(rx, 0, 0); dummy.updateMatrix(); rig[k].setMatrixAt(j, out.multiplyMatrices(root, dummy.matrix)); }
 // what you carry once you have forged it
 const gear = f => { const B = new Mesher(); f(B); const m = B.mesh(new THREE.MeshLambertMaterial({ vertexColors: true })); m.matrixAutoUpdate = false; m.frustumCulled = m.visible = false; scene.add(m); return m; };
-const blade = gear(B => B.box(0, -.76, .1, .1, .1, .3, '#5b4032').box(0, -.82, .28, .34, .22, .08, '#c99a3d').box(0, -.77, .85, .05, .13, 1.1, '#d08a55')), guard = gear(B => B.box(.16, -.95, 0, .09, .85, .75, '#c9793f').box(.21, -.65, 0, .06, .22, .22, '#f2d27a'));
+const blade = gear(B => B.box(0, -.76, .1, .1, .1, .3, '#5b4032').box(0, -.82, .28, .34, .22, .08, '#c99a3d').box(0, -.77, .85, .05, .13, 1.1, '#d08a55')), blade2 = gear(B => B.box(0, -.76, .1, .1, .1, .3, '#3f6f82').box(0, -.82, .28, .42, .22, .08, '#e6bd4e').box(0, -.78, .95, .05, .16, 1.3, '#b9d2dc')), guard2 = gear(B => B.box(.16, -1, 0, .1, 1, .85, '#8fa8b2').box(.22, -.7, 0, .06, .5, .16, '#3f6f82')), guard = gear(B => B.box(.16, -.95, 0, .09, .85, .75, '#c9793f').box(.21, -.65, 0, .06, .22, .22, '#f2d27a'));
 function pose(p, i) {
   const s = Math.sin(p.step) * .75 * p.going, bob = Math.abs(Math.cos(p.step)) * .06 * p.going, S = p.size;
   root.makeRotationY(p.ry).scale(dummy.scale.set(S, S, S)); dummy.scale.set(1, 1, 1); root.setPosition(p.x, p.y + bob, p.z);
   const l = p.sit ? -1.5 : s, a = p.work ? -1.3 + Math.sin(p.step * 1.6) * .55 : p.lute ? -1.05 - Math.sin(p.step * 2) * .16 : p.sit ? -.75 : 0;
-  put('leg', i * 2, -.16, .76, 0, l); put('leg', i * 2 + 1, .16, .76, 0, p.sit ? l : -s); put('arm', i * 2, -.4, 1.5, 0, a || -s); if (!i) blade.matrix.copy(out); put('arm', i * 2 + 1, .4, 1.5, 0, p.lute ? -1.2 : p.guard ? -.9 : a || s); if (!i) guard.matrix.copy(out);
+  put('leg', i * 2, -.16, .76, 0, l); put('leg', i * 2 + 1, .16, .76, 0, p.sit ? l : -s); put('arm', i * 2, -.4, 1.5, 0, a || -s); if (!i) { blade.matrix.copy(out); blade2.matrix.copy(out); } put('arm', i * 2 + 1, .4, 1.5, 0, p.lute ? -1.2 : p.guard ? -.9 : a || s); if (!i) { guard.matrix.copy(out); guard2.matrix.copy(out); }
   put('torso', i, 0, 1.13, 0); put('hem', i, 0, .78, 0); put('head', i, 0, 1.76, 0); put('hair', i, 0, 1.99, -.03);
 }
 function turn(p, a, dt, k = 10) { const d = Math.atan2(Math.sin(a - p.ry), Math.cos(a - p.ry)); p.ry += d * Math.min(1, dt * k); }
@@ -132,7 +133,7 @@ function setMode(m) {
 const fit = () => 185 * Math.max(1, Math.min(1.7, 1.15 / cam.aspect));
 function goTo(p) {
   idle = false; tell(p.name, p.say);
-  if (mode === 'walk') { arrive = null; fight.stop(); me.path = route(me.x, me.z, ...p.to); marker(...(me.path.at(-1) || [me.x, me.z])); }
+  if (mode === 'walk') { arrive = null; fight.stop(); if (inHold(me.x, me.z)) { tell('Threehorn Hold', 'Go out through the front door first.'); return; } me.path = route(me.x, me.z, ...p.to); marker(...(me.path.at(-1) || [me.x, me.z])); }
   else Object.assign(goal, { x: p.x, z: p.z, y: ground(...p.to) + p.h * .4, dist: p.far || 34 + p.h * 1.1, pitch: .38 });
 }
 let tellTimer; function tell(who, what) { $('who').textContent = who; $('what').textContent = what; $('note').hidden = false; clearTimeout(tellTimer); tellTimer = setTimeout(() => $('note').hidden = true, 7000); }
@@ -145,7 +146,14 @@ function walkTo([x, z], then) { me.path = route(me.x, me.z, x, z); arrive = then
 let fight = null;
 const project = (x, y, z) => { P.set(x, y, z).project(cam); return [(P.x + 1) / 2 * innerWidth, (1 - P.y) / 2 * innerHeight, P.z < 1 && Math.abs(P.x) < 1.1 && Math.abs(P.y) < 1.1]; };
 const fade = then => { $('fade').classList.add('on'); setTimeout(() => { then(); me.path = []; arrive = null; Object.assign(eye, { x: me.x, y: 1.7, z: me.z }); $('fade').classList.remove('on'); }, still ? 0 : 700); };
+function dress(c) { for (const [k, j] of [['torso', 0], ['arm', 0], ['arm', 1]]) { rig[k].setColorAt(j, A.set(c)); rig[k].instanceColor.needsUpdate = true; } }
+function door(kind) {
+  if (kind === 'look') { setMode('view'); Object.assign(goal, { x: 67, y: 44, z: -44, dist: 30, pitch: .3, yaw: -2.3 + Math.PI * 2 * Math.round((eye.yaw + 2.3) / 6.2832) }); Object.assign(eye, goal, { dist: 60 }); idle = !still; tell('The high tower', 'The whole city, from the top step. Press Start walking to go back down.'); return; }
+  const [x, z] = kind === 'enter' ? HOLD.door : HOLD.outside;
+  fade(() => { me.x = x; me.z = z; me.ry = kind === 'enter' ? Math.PI : -Math.PI / 2; goal.yaw = eye.yaw = kind === 'enter' ? 0 : Math.PI / 2; tell(kind === 'enter' ? 'Threehorn Hold' : 'The courtyard', kind === 'enter' ? 'Throne hall ahead, guards and books to the left, kitchen and tower stairs to the right.' : 'The city lies down the hill.'); });
+}
 const game = startGame({
+  dress, door,
   calm: () => fight?.stop(), foe: () => fight?.near(), eat: k => fight?.use(k),
   walkTo, focus: () => canvas.focus({ preventScroll: true }), cheer: () => { ring.userData.cheer = 1; },
   swing: n => turn(me, Math.atan2(n.x - me.x, n.z - me.z), .02),
@@ -205,13 +213,14 @@ const map = $('map'), mg = map.getContext('2d'), base = document.createElement('
 let MX = -92, MZ = -92, MS = 212; // metres shown
 {
   base.width = base.height = N; const g = base.getContext('2d'), im = g.createImageData(N, N);
-  for (let c = 0; c < N * N; c++) { const [x, z] = mid(c), wet = ground(x, z) < -.6, q = wet ? [47, 143, 156] : tops[c] > 3 ? [94, 62, 74] : shut[c] ? [150, 168, 110] : [233, 217, 176]; im.data.set([...q, 255], c * 4); }
+  for (let c = 0; c < N * N; c++) { const [x, z] = mid(c), wet = ground(x, z) < -.6, q = wet ? [47, 143, 156] : tops[c] > 3 || (inHold(x, z) && shut[c]) ? [94, 62, 74] : shut[c] ? [150, 168, 110] : [233, 217, 176]; im.data.set([...q, 255], c * 4); }
   g.putImageData(im, 0, 0);
 }
 map.onclick = e => { const r = map.getBoundingClientRect(), x = MX + (e.clientX - r.left) / r.width * MS, z = MZ + (e.clientY - r.top) / r.height * MS; if (mode !== 'walk') setMode('walk'); idle = false; arrive = null; fight.stop(); me.path = route(me.x, me.z, x, z); if (me.path.length) marker(...me.path.at(-1)); };
 function drawMap() {
-  [MX, MZ, MS] = mode === 'walk' && me.z < -92 ? me.x < -78 ? [-150, -196, 104] : [-78, -198, 158] : [-92, -92, 212];
+  [MX, MZ, MS] = mode === 'walk' && inHold(me.x, me.z) ? [97, 99, 42] : mode === 'walk' && me.z < -92 ? me.x < -78 ? [-150, -196, 104] : [-78, -198, 158] : [-92, -92, 212];
   const s = map.width, k = s / MS; mg.imageSmoothingEnabled = false; mg.drawImage(base, MX + HALF, MZ + HALF, MS, MS, 0, 0, s, s);
+  if (MS > 100) { mg.fillStyle = 'rgb(47,143,156)'; mg.fillRect((HOLD.x0 - MX - 1) * k, (HOLD.z0 - MZ - 1) * k, 42 * k, 38 * k); }
   mg.fillStyle = '#1d3f47'; for (const p of PLACES) mg.fillRect((p.x - MX) * k - 4, (p.z - MZ) * k - 4, 8, 8);
   const x = (me.x - MX) * k, y = (me.z - MZ) * k; mg.save(); mg.translate(x, y); mg.rotate(-me.ry); mg.fillStyle = '#ff5a3c'; mg.strokeStyle = '#fff'; mg.lineWidth = 3; mg.beginPath(); mg.moveTo(0, 13); mg.lineTo(9, -9); mg.lineTo(-9, -9); mg.closePath(); mg.stroke(); mg.fill(); mg.restore();
 }
@@ -241,8 +250,10 @@ function step(dt, now) {
     const was = indoors; indoors = inside; lids.forEach((l, i) => l.visible = i !== inside); openRoom(inside);
     if (inside >= 0) { if (was < 0) outside = [goal.dist, goal.pitch]; goal.dist = Math.min(goal.dist, 13); goal.pitch = Math.max(goal.pitch, .85); } else if (mode === 'walk') [goal.dist, goal.pitch] = outside;
   }
+  const within = mode === 'walk' && inHold(me.x, me.z);
+  if (hold.visible !== within) { hold.visible = within; group.visible = sky.visible = water.visible = halo.points.visible = beam.visible = !within; }
   setTune(inside === 0 ? 'inn' : mode === 'walk' && me.z < -92 ? 'village' : 'street');
-  fight.update(dt, mode === 'walk'); blade.visible = !!game.state.pack.sword; guard.visible = !!game.state.pack.shield; me.guard = guard.visible && fight.striking;
+  fight.update(dt, mode === 'walk'); const has = game.state.pack; blade2.visible = !!has.steel; blade.visible = !!has.sword && !has.steel; guard2.visible = !!has.bulwark; guard.visible = !!has.shield && !has.bulwark; me.guard = (guard.visible || guard2.visible) && fight.striking; me.pace = has.boots ? 8.1 : 6.5;
   me.work = game.acting || fight.striking; if (me.work) me.step += dt * 2; game.update(dt, me, moved);
   people.forEach((p, i) => {
     if (p.fixed) { p.step += dt * 5; if (p.greets && Math.hypot(me.x - p.x, me.z - p.z) < 9) turn(p, Math.atan2(me.x - p.x, me.z - p.z), dt, 4); }
@@ -282,7 +293,7 @@ function step(dt, now) {
   const R = clamp(eye.dist * 1.6, 45, 135), sc = sun.shadow.camera; if (Math.abs(sc.right - R) > 2) { sc.left = sc.bottom = -R; sc.right = sc.top = R; sc.near = 10; sc.far = 520; sc.updateProjectionMatrix(); }
   const g = R * 2 / 256, tx = Math.round(eye.x / g) * g, tz = Math.round(eye.z / g) * g; sun.target.position.set(tx, 0, tz); sun.position.set(tx, 0, tz).addScaledVector(sunDir, 260);
   /* the four lamps nearest you give real light */
-  if (night > 0) { const by = [...lamps, ...flames].map(l => [Math.hypot(l[0] - eye.x, l[2] - eye.z), l]).sort((a, b) => a[0] - b[0]); bulbs.forEach((b, i) => { b.position.set(...by[i][1]); b.intensity = (indoors >= 0 ? 13 : 34) * night * clamp((46 - by[i][0]) / 12, 0, 1); }); } else bulbs.forEach(b => b.intensity = 0);
+  const lit = hold.visible ? 1 : night; if (lit > 0) { const by = (hold.visible ? holdFlames : [...lamps, ...flames]).map(l => [Math.hypot(l[0] - eye.x, l[2] - eye.z), l]).sort((a, b) => a[0] - b[0]); bulbs.forEach((b, i) => { b.position.set(...by[i][1]); b.intensity = (indoors >= 0 ? 13 : 34) * lit * clamp((46 - by[i][0]) / 12, 0, 1); }); } else bulbs.forEach(b => b.intensity = 0);
 }
 function label() {
   const show = mode === 'view', W = innerWidth, H = innerHeight, used = [];
