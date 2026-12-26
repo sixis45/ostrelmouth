@@ -1,8 +1,9 @@
 // Hasarock: light, townsfolk, camera and controls.
 import * as THREE from 'three';
-import { buildCity, buildGrid, ground, route, nearestOpen, mid, cell, shut, tops, PLACES, spots, lamps, flames, rnd, N, HALF, openRoom, roomAt, villageSpots } from './city.js';
+import { buildCity, buildGrid, ground, route, nearestOpen, mid, cell, shut, tops, leaves, PLACES, spots, lamps, flames, rnd, N, HALF, Mesher, openRoom, roomAt, villageSpots } from './city.js';
 import { NODES, VILLAGERS, STATIONS } from './village.js';
 import { startGame } from './quest.js';
+import { startFight } from './fight.js';
 import { play, setTune } from './music.js';
 
 const $ = id => document.getElementById(id), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -96,11 +97,14 @@ REGULARS.forEach((r, i) => Object.assign(people[COUNT - REGULARS.length + i], r,
 for (const p of people) if (p.shirt) { const i = people.indexOf(p); for (const [k, j] of [['torso', i], ['hem', i], ['arm', i * 2], ['arm', i * 2 + 1]]) rig[k].setColorAt(j, A.set(p.shirt)); }
 const me = people[0];
 function put(k, j, x, y, z, rx = 0) { dummy.position.set(x, y, z); dummy.rotation.set(rx, 0, 0); dummy.updateMatrix(); rig[k].setMatrixAt(j, out.multiplyMatrices(root, dummy.matrix)); }
+// what you carry once you have forged it
+const gear = f => { const B = new Mesher(); f(B); const m = B.mesh(new THREE.MeshLambertMaterial({ vertexColors: true })); m.matrixAutoUpdate = false; m.frustumCulled = m.visible = false; scene.add(m); return m; };
+const blade = gear(B => B.box(0, -.76, .1, .1, .1, .3, '#5b4032').box(0, -.82, .28, .34, .22, .08, '#c99a3d').box(0, -.77, .85, .05, .13, 1.1, '#d08a55')), guard = gear(B => B.box(.16, -.95, 0, .09, .85, .75, '#c9793f').box(.21, -.65, 0, .06, .22, .22, '#f2d27a'));
 function pose(p, i) {
   const s = Math.sin(p.step) * .75 * p.going, bob = Math.abs(Math.cos(p.step)) * .06 * p.going, S = p.size;
   root.makeRotationY(p.ry).scale(dummy.scale.set(S, S, S)); dummy.scale.set(1, 1, 1); root.setPosition(p.x, p.y + bob, p.z);
   const l = p.sit ? -1.5 : s, a = p.work ? -1.3 + Math.sin(p.step * 1.6) * .55 : p.lute ? -1.05 - Math.sin(p.step * 2) * .16 : p.sit ? -.75 : 0;
-  put('leg', i * 2, -.16, .76, 0, l); put('leg', i * 2 + 1, .16, .76, 0, p.sit ? l : -s); put('arm', i * 2, -.4, 1.5, 0, a || -s); put('arm', i * 2 + 1, .4, 1.5, 0, p.lute ? -1.2 : a || s);
+  put('leg', i * 2, -.16, .76, 0, l); put('leg', i * 2 + 1, .16, .76, 0, p.sit ? l : -s); put('arm', i * 2, -.4, 1.5, 0, a || -s); if (!i) blade.matrix.copy(out); put('arm', i * 2 + 1, .4, 1.5, 0, p.lute ? -1.2 : p.guard ? -.9 : a || s); if (!i) guard.matrix.copy(out);
   put('torso', i, 0, 1.13, 0); put('hem', i, 0, .78, 0); put('head', i, 0, 1.76, 0); put('hair', i, 0, 1.99, -.03);
 }
 function turn(p, a, dt, k = 10) { const d = Math.atan2(Math.sin(a - p.ry), Math.cos(a - p.ry)); p.ry += d * Math.min(1, dt * k); }
@@ -128,24 +132,30 @@ function setMode(m) {
 const fit = () => 185 * Math.max(1, Math.min(1.7, 1.15 / cam.aspect));
 function goTo(p) {
   idle = false; tell(p.name, p.say);
-  if (mode === 'walk') { arrive = null; me.path = route(me.x, me.z, ...p.to); marker(...(me.path.at(-1) || [me.x, me.z])); }
+  if (mode === 'walk') { arrive = null; fight.stop(); me.path = route(me.x, me.z, ...p.to); marker(...(me.path.at(-1) || [me.x, me.z])); }
   else Object.assign(goal, { x: p.x, z: p.z, y: ground(...p.to) + p.h * .4, dist: p.far || 34 + p.h * 1.1, pitch: .38 });
 }
 let tellTimer; function tell(who, what) { $('who').textContent = who; $('what').textContent = what; $('note').hidden = false; clearTimeout(tellTimer); tellTimer = setTimeout(() => $('note').hidden = true, 7000); }
 
 const ring = new THREE.Mesh(new THREE.RingGeometry(.45, .7, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff6f52', transparent: true, depthWrite: false })); ring.visible = false; scene.add(ring);
+const keys = new Set();
 // walk somewhere, then do something on arrival
-let arrive = null;
+const P = new THREE.Vector3(); let arrive = null;
 function walkTo([x, z], then) { me.path = route(me.x, me.z, x, z); arrive = then; if (me.path.length) marker(...me.path.at(-1)); }
+let fight = null;
+const project = (x, y, z) => { P.set(x, y, z).project(cam); return [(P.x + 1) / 2 * innerWidth, (1 - P.y) / 2 * innerHeight, P.z < 1 && Math.abs(P.x) < 1.1 && Math.abs(P.y) < 1.1]; };
+const fade = then => { $('fade').classList.add('on'); setTimeout(() => { then(); me.path = []; arrive = null; Object.assign(eye, { x: me.x, y: 1.7, z: me.z }); $('fade').classList.remove('on'); }, still ? 0 : 700); };
 const game = startGame({
+  calm: () => fight?.stop(), foe: () => fight?.near(), eat: k => fight?.use(k),
   walkTo, focus: () => canvas.focus({ preventScroll: true }), cheer: () => { ring.userData.cheer = 1; },
   swing: n => turn(me, Math.atan2(n.x - me.x, n.z - me.z), .02),
   sail(x, z, where) { $('fade').classList.add('on'); setTimeout(() => { const c = mid(nearestOpen(x, z)); me.x = c[0]; me.z = c[1]; me.path = []; arrive = null; Object.assign(eye, { x: me.x, y: 1.7, z: me.z }); goal.yaw = eye.yaw = z > 0 ? 0 : 1.57 * -1; $('fade').classList.remove('on'); tell(where, 'You step off the ferry.'); }, still ? 0 : 700); },
 });
+fight = startFight({ scene, me, game, project, fade, stopWalk: () => { me.path = []; arrive = null; }, walking: () => me.path.length > 0 || keys.size > 0, look: (x, z, dt) => turn(me, Math.atan2(x - me.x, z - me.z), dt) });
 function marker(x, z) { ring.position.set(x, ground(x, z) + .12, z); ring.visible = true; ring.userData.t = 0; }
 
 /* ---------- input ---------- */
-const keys = new Set(), touches = new Map(); let travel = 0, pinch = 0;
+const touches = new Map(); let travel = 0, pinch = 0;
 canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); touches.set(e.pointerId, [e.clientX, e.clientY]); if (touches.size === 1) travel = 0; else travel = 99; pinch = 0; idle = false; canvas.focus({ preventScroll: true }); });
 canvas.addEventListener('pointermove', e => {
   const t = touches.get(e.pointerId); if (!t) return; const dx = e.clientX - t[0], dy = e.clientY - t[1]; touches.set(e.pointerId, [e.clientX, e.clientY]);
@@ -160,7 +170,7 @@ const MOVE = { KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] };
 addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey || /SELECT|INPUT/.test(e.target.tagName)) return; if (e.code === 'Escape' && game.talking) { game.close(); return; } if (e.code === 'KeyE' && mode === 'walk' && !e.repeat) { game.use(); return; } if (MOVE[e.code] || e.code.startsWith('Arrow')) { e.preventDefault(); keys.add(e.code); idle = false; if (MOVE[e.code] && mode === 'view') setMode('walk'); } });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 
-const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), P = new THREE.Vector3();
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 function tap(cx, cy) {
   if (mode !== 'walk') return;
   const r = canvas.getBoundingClientRect(); ndc.set((cx - r.left) / r.width * 2 - 1, 1 - (cy - r.top) / r.height * 2); ray.setFromCamera(ndc, cam);
@@ -171,9 +181,10 @@ function tap(cx, cy) {
     const speak = () => who.id ? game.talk(who) : tell(who.name, who.line), path = route(me.x, me.z, who.x, who.z);
     if (Math.hypot(who.x - me.x, who.z - me.z) < 3) { me.path = []; speak(); } else { path.length > 1 && path.pop(); me.path = path; arrive = speak; } return;
   }
+  const foe = fight.pick(ray.ray, P); if (foe) { arrive = null; fight.attack(foe); return; }
   let thing = null, reach = 1.7; for (const n of [...NODES, ...STATIONS]) { const d = ray.ray.distanceToPoint(P.set(n.x, n.y, n.z)) / (n.kind === 'leek' ? .5 : 1); if (d < reach && Math.hypot(n.x - me.x, n.z - me.z) < 45) { reach = d; thing = n; } }
   if (thing) { game.work(thing); return; }
-  arrive = null; game.stop();
+  arrive = null; game.stop(); fight.stop();
   for (let t = 1; t < 320; t += .4) { ray.ray.at(t, P); const c = cell(P.x, P.z); if (P.y < ground(P.x, P.z) || (c >= 0 && P.y < tops[c])) { me.path = route(me.x, me.z, P.x, P.z); if (me.path.length) marker(...me.path.at(-1)); return; } }
 }
 
@@ -197,9 +208,9 @@ let MX = -92, MZ = -92, MS = 212; // metres shown
   for (let c = 0; c < N * N; c++) { const [x, z] = mid(c), wet = ground(x, z) < -.6, q = wet ? [47, 143, 156] : tops[c] > 3 ? [94, 62, 74] : shut[c] ? [150, 168, 110] : [233, 217, 176]; im.data.set([...q, 255], c * 4); }
   g.putImageData(im, 0, 0);
 }
-map.onclick = e => { const r = map.getBoundingClientRect(), x = MX + (e.clientX - r.left) / r.width * MS, z = MZ + (e.clientY - r.top) / r.height * MS; if (mode !== 'walk') setMode('walk'); idle = false; arrive = null; me.path = route(me.x, me.z, x, z); if (me.path.length) marker(...me.path.at(-1)); };
+map.onclick = e => { const r = map.getBoundingClientRect(), x = MX + (e.clientX - r.left) / r.width * MS, z = MZ + (e.clientY - r.top) / r.height * MS; if (mode !== 'walk') setMode('walk'); idle = false; arrive = null; fight.stop(); me.path = route(me.x, me.z, x, z); if (me.path.length) marker(...me.path.at(-1)); };
 function drawMap() {
-  [MX, MZ, MS] = mode === 'walk' && me.z < -92 ? [-78, -198, 158] : [-92, -92, 212];
+  [MX, MZ, MS] = mode === 'walk' && me.z < -92 ? me.x < -78 ? [-150, -196, 104] : [-78, -198, 158] : [-92, -92, 212];
   const s = map.width, k = s / MS; mg.imageSmoothingEnabled = false; mg.drawImage(base, MX + HALF, MZ + HALF, MS, MS, 0, 0, s, s);
   mg.fillStyle = '#1d3f47'; for (const p of PLACES) mg.fillRect((p.x - MX) * k - 4, (p.z - MZ) * k - 4, 8, 8);
   const x = (me.x - MX) * k, y = (me.z - MZ) * k; mg.save(); mg.translate(x, y); mg.rotate(-me.ry); mg.fillStyle = '#ff5a3c'; mg.strokeStyle = '#fff'; mg.lineWidth = 3; mg.beginPath(); mg.moveTo(0, 13); mg.lineTo(9, -9); mg.lineTo(-9, -9); mg.closePath(); mg.stroke(); mg.fill(); mg.restore();
@@ -218,7 +229,7 @@ function step(dt, now) {
     me.path = []; const l = Math.hypot(mx, mz), c = Math.cos(eye.yaw), s = Math.sin(eye.yaw), dx = (mx * c + mz * s) / l, dz = (mz * c - mx * s) / l, d = me.pace * dt;
     const ok = (x, z) => [[.3, 0], [-.3, 0], [0, .3], [0, -.3]].every(o => { const q = cell(x + o[0], z + o[1]); return q >= 0 && !shut[q]; });
     if (ok(me.x + dx * d, me.z)) me.x += dx * d; if (ok(me.x, me.z + dz * d)) me.z += dz * d; turn(me, Math.atan2(dx, dz), dt); moved = true;
-    arrive = null;
+    arrive = null; fight.stop();
   } else moved = follow(me, dt);
   if (moved && game.talking) game.close();
   if (arrive && !me.path.length && !mx && !mz) { const f = arrive; arrive = null; f(); moved = false; }
@@ -231,7 +242,8 @@ function step(dt, now) {
     if (inside >= 0) { if (was < 0) outside = [goal.dist, goal.pitch]; goal.dist = Math.min(goal.dist, 13); goal.pitch = Math.max(goal.pitch, .85); } else if (mode === 'walk') [goal.dist, goal.pitch] = outside;
   }
   setTune(inside === 0 ? 'inn' : mode === 'walk' && me.z < -92 ? 'village' : 'street');
-  me.work = game.acting; if (me.work) me.step += dt * 2; game.update(dt, me, moved);
+  fight.update(dt, mode === 'walk'); blade.visible = !!game.state.pack.sword; guard.visible = !!game.state.pack.shield; me.guard = guard.visible && fight.striking;
+  me.work = game.acting || fight.striking; if (me.work) me.step += dt * 2; game.update(dt, me, moved);
   people.forEach((p, i) => {
     if (p.fixed) { p.step += dt * 5; if (p.greets && Math.hypot(me.x - p.x, me.z - p.z) < 9) turn(p, Math.atan2(me.x - p.x, me.z - p.z), dt, 4); }
     else if (i) {
@@ -255,7 +267,7 @@ function step(dt, now) {
   for (const a of ['x', 'y', 'z']) eye[a] = mix(eye[a], goal[a], still ? 1 : near); for (const a of ['yaw', 'pitch']) eye[a] = mix(eye[a], goal[a], still ? 1 : 1 - Math.exp(-dt * 14)); eye.dist = mix(eye.dist, goal.dist, k * .7);
   // when a building is in the way, rise over it; only then move closer
   const aim = pitch => [Math.sin(eye.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(eye.yaw) * Math.cos(pitch)];
-  const reach = d => { for (let t = 1; t < eye.dist; t += .4) { const x = eye.x + d[0] * t, y = eye.y + d[1] * t, z = eye.z + d[2] * t, c = cell(x, z); if ((c >= 0 && y < tops[c] + .3) || y < ground(x, z) + .4) return Math.max(1.8, t - .7) / eye.dist; } return 1; };
+  const reach = d => { for (let t = 1; t < eye.dist; t += .4) { const x = eye.x + d[0] * t, y = eye.y + d[1] * t, z = eye.z + d[2] * t, c = cell(x, z); if ((c >= 0 && (y < tops[c] + .3 || (t > 2.5 && y < leaves[c]))) || y < ground(x, z) + .4) return Math.max(1.8, t - .7) / eye.dist; } return 1; };
   let open = 1, want = 0;
   if (mode === 'walk' && eye.dist < 50) { let best = 0; for (let l = 0; eye.pitch + l <= 1.4; l += .08) { const r = reach(aim(eye.pitch + l)); if (r > best + .02) { best = r; want = l; } if (r === 1) break; } }
   lift = mix(lift, want, still ? 1 : Math.min(1, dt * 6));
@@ -290,4 +302,4 @@ function start(d = {}) {
 }
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ hour, mode, x: me.x, z: me.z }));
 if (hot?.ready) hot.ready(start); else start(hot?.data ?? {});
-window.town = { me, people, goal, eye, setMode, setHour, goTo, game, NODES, STATIONS, VILLAGERS, PLACES, route, shut, cell, renderer };
+window.town = { me, people, goal, eye, setMode, setHour, goTo, game, fight, NODES, STATIONS, VILLAGERS, PLACES, route, shut, cell, renderer };

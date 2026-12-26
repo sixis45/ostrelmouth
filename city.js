@@ -39,6 +39,7 @@ const ROADS = [
 ];
 export const PLACES = [
   { id: 'village', name: 'Mallowreed', x: 16, z: -146, h: 13, far: 88, to: [23, -136], say: 'A farming village on the river. New arrivals start here.' },
+  { id: 'thorn', name: 'The Thornwood', x: -108, z: -146, h: 10, far: 74, to: [-81, -146], say: 'Dangerous. Bramblehogs first, thieves deeper in, and something old at the back.' },
   { id: 'manor', name: 'Reed Manor', x: 60, z: -158, h: 17, to: [57, -158], say: 'Perrin the cook could use some help in the kitchen.' },
   { id: 'bell', name: 'Tidebell Tower', x: 22, z: 14, h: 37, to: [22, 23], say: 'The clock in the market square shows the hour you set.' },
   { id: 'hold', name: 'Threehorn Hold', x: 64, z: -44, h: 48, to: [59.5, -42.5], say: 'Three towers on the hill, joined around one courtyard.' },
@@ -55,6 +56,7 @@ export const spots = [];            // open places on the roads where townsfolk 
 export const villageSpots = [];
 export const lamps = [];            // lamp heads, for glow at night
 export const flames = [];
+const canopy = [];                  // [x, z, radius, top] of trees, so the camera can rise over them
 const solids = [];                  // things you cannot walk through
 const keepClear = [
   [22, 14, 18], [64, -44, 24], [-63, -47, 18], [1, -8, 12], [41, -14, 8], [-64, -8, 10], [-65, 32, 13], [-36, 25, 8], [46, 26, 10.5],
@@ -113,7 +115,7 @@ export function ground(x, z) {
 const C = new THREE.Color();
 // earthy: pull every colour part way to a warm grey
 const muted = (c, k = .22) => { const l = c.r * .3 + c.g * .59 + c.b * .11; c.r += (l * 1.08 - c.r) * k; c.g += (l - c.g) * k; c.b += (l * .84 - c.b) * k; };
-class Mesher {
+export class Mesher {
   constructor() { this.pos = []; this.nor = []; this.col = []; this.at(0, 0, 0, 0); }
   at(x, y, z, ry = 0) { this.o = [x, y, z]; this.c = Math.cos(ry); this.s = Math.sin(ry); this.ry = ry; return this; }
   // faces turn themselves to point away from `mid`, so winding never matters
@@ -503,7 +505,7 @@ export function buildCity() {
   /* two farms outside */
   for (const [x, z, ry] of [[-118, -2, .3], [122, 12, -.6]]) house(x, z, ry, 9, 6.5, 2, { roof: '#6e4258' });
 
-  buildVillage({ M, G, house, win, solid, Mesher, group, moving, lamps, riverX });
+  buildVillage({ M, G, house, win, solid, Mesher, group, moving, lamps, riverX, flame(x, y, z) { F.at(x, y, z); for (const [a, b, h] of [[0, 0, 1], [.25, .1, .6], [-.2, .2, .7]]) F.cyl(a, 0, b, .26, 0, h, 5, '#ff7a35').cyl(a, 0, b + .12, .13, 0, h * .6, 5, '#ffd15c'); flames.push([x, y + .8, z]); } });
 
   /* lamps, crates, trees */
   const crowded = (x, z, r) => solids.some(s => { const dx = x - s.x, dz = z - s.z, c = Math.cos(s.ry), n = Math.sin(s.ry); return Math.abs(dx * c - dz * n) < s.w / 2 + r && Math.abs(dx * n + dz * c) < s.d / 2 + r; });
@@ -530,7 +532,14 @@ export function buildCity() {
     const inside = n < 110, x = inside ? -76 + rnd() * 176 : -240 + rnd() * 480, z = inside ? -80 + rnd() * 150 : -240 + rnd() * 300;
     if (inside !== inCity(x, z) || roadEdge(x, z) < 1.8 || Math.abs(x - riverX(z)) < 9.5 || land(x, z) < -.2 || wallDist(x, z) < 5 || crowded(x, z, 2) || (inside && keepClear.some(k => Math.hypot(x - k[0], z - k[1]) < k[2] * .85))) continue;
     if (!inside && (!vacant(x, z) || (z > 48) || (Math.abs(x) > 108 && Math.abs(x) < 136 && z > -60 && z < 50) || noise(x / 28, z / 28) < .45)) continue;
-    n++; tree(x, z, inside ? .85 : 1.3); solid(M, 0, 0, .7, .7, .1);
+    n++; tree(x, z, inside ? .85 : 1.3); canopy.push([x, z, inside ? 2 : 3, land(x, z) + (inside ? 6 : 9)]); solid(M, 0, 0, .7, .7, .1);
+  }
+
+  for (let i = 0, n = 0; i < 2500 && n < 170; i++) { // the Thornwood: close-set pines and briars
+    const x = -145 + rnd() * 63, z = -190 + rnd() * 92; if (!vacant(x, z) || roadEdge(x, z) < 2 || crowded(x, z, 1.4)) continue; n++;
+    if (n % 4) { const s = 1.1 + rnd() * .7; canopy.push([x, z, 2.2 * s, land(x, z) + 7.4 * s]); M.at(x, land(x, z), z, rnd() * 6); M.cyl(0, 0, 0, .3 * s, .2 * s, 1.8 * s, 5, '#46352c'); for (let k = 0; k < 3; k++) M.cyl(0, (1.3 + k * 1.6) * s, 0, (2 - k * .5) * s, .1, 2.6 * s, 7, k % 2 ? '#2f5f48' : '#2a5240'); }
+    else { M.at(x, land(x, z), z, rnd() * 6); for (let k = 0; k < 7; k++) M.cyl(Math.sin(k) * .7, 0, Math.cos(k) * .7, .4, 0, 1 + (k % 3) * .4, 4, k % 2 ? '#4a5a34' : '#5f4a3a'); }
+    solid(M, 0, 0, .8, .8, .1);
   }
 
   /* ships */
@@ -554,7 +563,7 @@ export function buildCity() {
 
 /* ---------- walking grid ---------- */
 export const N = 400, HALF = 200;
-export const shut = new Uint8Array(N * N), tops = new Float32Array(N * N).fill(-99);
+export const shut = new Uint8Array(N * N), tops = new Float32Array(N * N).fill(-99), leaves = new Float32Array(N * N).fill(-99);
 export const cell = (x, z) => { const i = Math.floor(x + HALF), j = Math.floor(z + HALF); return i < 0 || j < 0 || i >= N || j >= N ? -1 : j * N + i; };
 export const mid = c => [c % N - HALF + .5, Math.floor(c / N) - HALF + .5];
 export function buildGrid() {
@@ -566,6 +575,7 @@ export function buildGrid() {
       if (Math.abs(dx * co - dz * si) < s.w / 2 + .35 && Math.abs(dx * si + dz * co) < s.d / 2 + .35) { shut[c] = 1; tops[c] = Math.max(tops[c], s.top); }
     }
   }
+  for (const [x, z, r, top] of canopy) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const c = cell(x + i, z + j); if (c >= 0 && i * i + j * j <= r * r) leaves[c] = Math.max(leaves[c], top); }
   // close every pocket that cannot be reached from the market
   const seen = new Uint8Array(N * N), q = [cell(22, 24)]; seen[q[0]] = 1;
   for (let i = 0; i < q.length; i++) for (const d of [1, -1, N, -N]) { const c = q[i] + d; if (!seen[c] && !shut[c]) { seen[c] = 1; q.push(c); } }

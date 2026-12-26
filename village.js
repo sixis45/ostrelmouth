@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 
 export const MANOR = { x: 60, z: -158 }, POND = { x: -44, z: -118 };
-export const LANES = [{ w: 3, p: [[24, -133], [50, -132], [62, -125]] }, { w: 4, p: [[22, -146], [-52, -146]] }, { w: 4, p: [[22, -150], [42, -157], [53, -158]] }, { w: 3.5, p: [[23, -128], [-1, -128]] }, { w: 3, p: [[-30, -146], [-30, -128]] }];
-export const LAND_RECT = [-78, 84, -194, -96];
-const clear = [[22, -144, 15], [12, -155, 8], [12, -136, 8], [38, -142, 8], [12, -169, 8], [37, -172, 8], [36, -126, 8], [60, -158, 15], [-3, -166, 10], [-60, -152, 10], [-59, -168, 10], [-38, -136, 13], [-38, -163, 15], [-44, -118, 14], [-64, -128, 13], [-4, -128, 9], [66, -124, 12], [31, -147, 4]];
+export const LANES = [{ w: 3, p: [[-52, -146], [-84, -146], [-100, -145], [-131, -143]] }, { w: 2.5, p: [[-104, -145], [-111, -126]] }, { w: 2.5, p: [[-108, -145], [-116, -160]] }, { w: 3, p: [[24, -133], [50, -132], [62, -125]] }, { w: 4, p: [[22, -146], [-52, -146]] }, { w: 4, p: [[22, -150], [42, -157], [53, -158]] }, { w: 3.5, p: [[23, -128], [-1, -128]] }, { w: 3, p: [[-30, -146], [-30, -128]] }];
+export const LAND_RECT = [-146, 84, -194, -96];
+const clear = [[22, -144, 15], [12, -155, 8], [12, -136, 8], [38, -142, 8], [12, -169, 8], [37, -172, 8], [36, -126, 8], [60, -158, 15], [-3, -166, 10], [-60, -152, 10], [-59, -168, 10], [-38, -136, 13], [-38, -163, 15], [-44, -118, 14], [-64, -128, 13], [-4, -128, 9], [66, -124, 12], [31, -147, 4], [-92, -143, 10], [-112, -122, 10], [-117, -164, 10], [-135, -143, 9], [-67, -142, 4]];
 export const vacant = (x, z) => !clear.some(c => Math.hypot(x - c[0], z - c[1]) < c[2]) && !NODES.some(n => Math.hypot(x - n.x, z - n.z) < 4);
 const tree = (x, z) => ({ kind: 'log', x, z, to: [x + 1.3, z + 1.3], y: 1.5 }), leek = (x, z) => ({ kind: 'leek', x, z, to: [x, z + 1], y: .4 }), ore = (x, z) => ({ kind: 'ore', x, z, to: [x - 1.6, z + .6], y: .7 });
 export const NODES = [
@@ -20,6 +20,7 @@ export const STATIONS = [
   { station: 'smith', label: 'Use the anvil', x: -37.4, z: 24.9, y: 1, to: [-37.5, 23.4] },
 ];
 export const VILLAGERS = [
+  { x: -67.5, z: -142.5, ry: 1.2, id: 'warden', name: 'Sefa, wood warden', shirt: '#4f7f78' },
   { x: 31.5, z: -147.5, ry: -1.2, id: 'trade', name: 'Mab, trader', shirt: '#d9a441' },
   { x: 19.5, z: 27.5, ry: 2.8, id: 'trade', name: 'Corin, trader', shirt: '#7a5a9a' },
   { x: 60.5, z: -122.5, ry: 1.5, id: 'mine', name: 'Una, quarrier', shirt: '#8c8577', line: 'Green flecks mean copper. Hit the rock, not your foot. Ember Yard in the city has an anvil anyone can use.' },
@@ -70,6 +71,12 @@ export function buildVillage({ M, G, house, win, solid, Mesher, group, moving, l
     const m = B.mesh(new THREE.MeshLambertMaterial({ vertexColors: true })); m.position.set(x, -.95, z); m.rotation.y = ry; group.add(m); moving.ships.push(m);
   };
   moving.ships ??= []; boat(-9.3, -128, 0); boat(-48.2, 84, 0);
+  // Thornwood: warning post, thieves' camp, Mossjaw's hollow
+  M.at(-79, 0, -148.6, .3); M.box(0, 0, 0, .2, 2.2, .2, WOOD).box(0, 1.5, .12, 1.5, .7, .1, '#b4564a').cyl(0, 2.2, 0, .3, 0, .5, 4, '#f0e4c4'); solid(M, 0, 0, .3, .3, .1);
+  for (const [x, z, r] of [[-122, -167, .6], [-113, -169, -.5]]) { M.at(x, 0, z, r); M.roof(0, 0, 0, 3.6, 2.2, 3.2, '#6b6a4a', '#4a4a36', .1); solid(M, 0, 0, 3.6, 3.2, 2); }
+  M.at(-117, 0, -164); for (let i = 0; i < 8; i++) M.cyl(Math.sin(i * .785) * .8, 0, Math.cos(i * .785) * .8, .22, .16, .25, 5, STONE); flame(-117, .1, -164); solid(M, 0, 0, 1.6, 1.6, .4);
+  M.at(-114.2, 0, -161); M.box(0, 0, 0, 1.2, .8, .8, PLANK).box(0, .8, 0, 1.25, .1, .85, WOOD); solid(M, 0, 0, 1.2, .8, .9);
+  for (let i = 0; i < 11; i++) { const t = -2.1 + i * .42 - 1.57; M.at(-135 + Math.cos(t + 1.57 + Math.PI / 2) * 8, 0, -143 + Math.sin(t + 1.57 + Math.PI / 2) * 8, i); if (-135 + 0 < 0 && M.o[0] > -130) continue; M.cyl(0, -.3, 0, 1.3, .6, 2 + (i % 3) * .8, 6, i % 2 ? '#7d7a68' : '#6d6a5a').cyl(0, 1.7 + (i % 3) * .8, 0, .62, .4, .2, 6, '#5f7a45'); solid(M, 0, 0, 2, 2, 2); }
   // reeds and flowers
   for (let i = 0; i < 60; i++) { const t = i * 2.4, r = 9.1 + (i % 5) * .35; if (Math.abs(Math.sin(t / 2)) > .97) continue; const x = POND.x + Math.cos(t) * r, z = POND.z + Math.sin(t) * r; if (x > -36.5 && Math.abs(z + 118) < 3) continue; M.at(x, -.5, z); M.cyl(0, 0, 0, .09, .04, 1.5 + (i % 3) * .3, 4, '#6f8f4a'); if (i % 3 === 0) M.cyl(0, 1.5, 0, .1, .1, .35, 5, '#6e4a34'); }
   for (let i = 0; i < 70; i++) { const x = 14 + (i * 37 % 60), z = -190 + (i * 53 % 90); if (!vacant(x, z)) continue; M.at(x, 0, z); M.cyl(0, 0, 0, .04, .16, .4, 5, ['#e8615a', '#f3c04d', '#d886b5', '#f6ecd4'][i % 4]); }

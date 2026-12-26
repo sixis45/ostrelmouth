@@ -10,6 +10,11 @@ const ITEMS = {
   pie: { one: 'river pie', many: 'river pies', art: '<path d="M4 16h24l-4 9H8z" fill="#b8804a"/><path d="M3 16q13-12 26 0z" fill="#e0b061"/><path d="M12 13l2-2M18 13l2-2" stroke="#8a5a2c" stroke-width="2"/>' },
   bell: { one: 'copper bell', many: 'copper bells', art: '<path d="M8 23q3-3 3-9 0-7 5-7t5 7q0 6 3 9z" fill="#c9793f"/><circle cx="16" cy="25" r="2.500" fill="#7a4522"/>' },
   lamp: { one: 'copper lantern', many: 'copper lanterns', art: '<path d="M10 11h12v14H10z" fill="#ffd98a"/><path d="M8 25h16v3H8zM9 11l7-6 7 6zM15 11h2v14h-2z" fill="#a85f30"/>' },
+  spine: { one: 'bramble spine', many: 'bramble spines', art: '<path d="M6 27L13 6l5 21zM17 27l5-16 5 16z" fill="#7f9a50"/>' },
+  dust: { one: 'moth dust', many: 'moth dust', art: '<path d="M10 12h12l4 12q-10 6-20 0z" fill="#8f7db0"/><path d="M11 8h10v4H11z" fill="#5b4032"/><circle cx="16" cy="20" r="3" fill="#ffd98a"/>' },
+  shell: { one: 'mossy shell', many: 'mossy shells', art: '<path d="M3 23q2-15 13-15t13 15z" fill="#5f7a45"/><path d="M10 22l2-10M16 22V9M22 22l-2-10" stroke="#3f5530" stroke-width="2"/>' },
+  sword: { one: 'copper sword', many: 'copper swords', art: '<path d="M10 22L24 5l3-1-1 4-13 16z" fill="#d08a55"/><path d="M6 19l8 7M5 28l5-5" stroke="#5b4032" stroke-width="3"/>' },
+  shield: { one: 'copper shield', many: 'copper shields', art: '<path d="M5 6h22v9q0 9-11 13Q5 24 5 15z" fill="#c9793f"/><path d="M16 6v22M5 15h22" stroke="#7a4522" stroke-width="2"/>' },
   coin: { one: 'coin', many: 'coins', art: '<ellipse cx="13" cy="20" rx="8" ry="5" fill="#b8862f"/><ellipse cx="18" cy="14" rx="8" ry="5" fill="#e6bd4e"/>' },
   rod: { one: 'springy rod', many: 'springy rods', art: '<path d="M6 28L24 5" stroke="#7a5a3c" stroke-width="3"/><path d="M24 5v15" stroke="#f6f0dc"/>' },
   axe: { one: 'keen axe', many: 'keen axes', art: '<path d="M8 28L20 8" stroke="#7a5a3c" stroke-width="3"/><path d="M15 6l9 3 1 9q-7-1-11-6z" fill="#8fa3a8"/>' },
@@ -18,11 +23,11 @@ const ITEMS = {
 };
 const RECIPES = {
   cook: [{ make: 'smoked', from: { trout: 1 }, skill: 'Cooking', xp: 14, lvl: 1 }, { make: 'pie', from: { trout: 1, leek: 1 }, skill: 'Cooking', xp: 26, lvl: 3 }],
-  smith: [{ make: 'bell', from: { ore: 1, log: 1 }, skill: 'Smithing', xp: 18, lvl: 1 }, { make: 'lamp', from: { ore: 3 }, skill: 'Smithing', xp: 44, lvl: 3 }],
+  smith: [{ make: 'bell', from: { ore: 1, log: 1 }, skill: 'Smithing', xp: 18, lvl: 1 }, { make: 'lamp', from: { ore: 3 }, skill: 'Smithing', xp: 44, lvl: 3 }, { make: 'sword', from: { ore: 3, log: 1 }, skill: 'Smithing', xp: 40, lvl: 2, once: true }, { make: 'shield', from: { ore: 4, log: 2 }, skill: 'Smithing', xp: 60, lvl: 3, once: true }],
 };
-const PRICE = { trout: 2, log: 2, leek: 1, ore: 3, smoked: 5, pie: 11, bell: 9, lamp: 22 }, TOOLS = { rod: 'trout', axe: 'log', pick: 'ore' }, TOOL_COST = 40;
+const PRICE = { trout: 2, log: 2, leek: 1, ore: 3, smoked: 5, pie: 11, bell: 9, lamp: 22, spine: 4, dust: 9, shell: 80 }, TOOLS = { rod: 'trout', axe: 'log', pick: 'ore' }, TOOL_COST = 40;
 const NEED = { trout: 3, log: 4, leek: 2 };
-const S = { pack: {}, xp: { Fishing: 0, Woodcutting: 0, Farming: 0, Mining: 0, Cooking: 0, Smithing: 0 }, quest: 0 };
+const S = { pack: {}, xp: { Fishing: 0, Woodcutting: 0, Farming: 0, Mining: 0, Cooking: 0, Smithing: 0, Combat: 0, Toughness: 0 }, quest: 0, hunt: 0, hogs: 0, boss: 0 };
 export const level = xp => 1 + Math.floor(Math.sqrt(xp / 14));
 const icon = k => `<svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true">${ITEMS[k].art}</svg>`;
 const count = (k, n) => `${n} ${n === 1 ? ITEMS[k].one : ITEMS[k].many}`;
@@ -30,14 +35,14 @@ const missing = () => Object.keys(NEED).filter(k => (S.pack[k] || 0) < NEED[k]);
 
 export function startGame(api) {
   let act = null, near = null;
-  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d) { for (const k in ITEMS) if (d.pack?.[k] > 0) S.pack[k] = Math.floor(d.pack[k]); for (const k in S.xp) if (d.xp?.[k] > 0) S.xp[k] = +d.xp[k]; if ([1, 2].includes(d.quest)) S.quest = d.quest; } } catch {}
+  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d) { for (const k in ITEMS) if (d.pack?.[k] > 0) S.pack[k] = Math.floor(d.pack[k]); for (const k in S.xp) if (d.xp?.[k] > 0) S.xp[k] = +d.xp[k]; if ([1, 2].includes(d.quest)) S.quest = d.quest; if ([1, 2].includes(d.hunt)) S.hunt = d.hunt; S.hogs = Math.min(3, +d.hogs || 0); S.boss = d.boss ? 1 : 0; } } catch {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
   function draw() {
     const kinds = Object.keys(ITEMS).filter(k => S.pack[k]);
-    $('slots').innerHTML = Array.from({ length: 16 }, (_, i) => { const k = kinds[i]; return `<li${k ? ` title="${ITEMS[k].one}"` : ''}>${k ? `${icon(k)}<b>${S.pack[k]}</b><span class="sr">${ITEMS[k].many}</span>` : ''}</li>`; }).join('');
+    $('slots').innerHTML = Array.from({ length: 20 }, (_, i) => { const k = kinds[i]; return k === 'smoked' || k === 'pie' ? `<li><button data-eat="${k}" title="Eat ${ITEMS[k].one}" aria-label="Eat ${ITEMS[k].one}, ${S.pack[k]} left">${icon(k)}<b>${S.pack[k]}</b></button></li>` : `<li${k ? ` title="${ITEMS[k].one}"` : ''}>${k ? `${icon(k)}<b>${S.pack[k]}</b><span class="sr">${ITEMS[k].many}</span>` : ''}</li>`; }).join('');
     $('skills').innerHTML = Object.entries(S.xp).map(([k, v]) => { const l = level(v), a = 14 * (l - 1) ** 2, b = 14 * l ** 2; return `<li><span>${k}</span><b>${l}</b><i><u style="width:${(v - a) / (b - a) * 100}%"></u></i></li>`; }).join('');
     const left = missing();
-    $('goal').textContent = S.quest === 0 ? 'Talk to Perrin at Reed Manor' : S.quest === 2 ? 'Smoke for Supper: done' : left.length ? 'Smoke for Supper: ' + Object.keys(NEED).map(k => `${ITEMS[k].many} ${Math.min(S.pack[k] || 0, NEED[k])}/${NEED[k]}`).join(', ') : 'Smoke for Supper: take it all to Perrin';
+    $('goal').textContent = S.hunt === 1 && S.quest !== 1 ? (S.hogs < 3 || !S.boss ? `Thorns in the Path: bramblehogs ${S.hogs}/3, Old Mossjaw ${S.boss}/1` : 'Thorns in the Path: tell Sefa') : S.quest === 2 && !S.hunt ? 'Talk to Sefa by the Thornwood' : S.quest === 0 ? 'Talk to Perrin at Reed Manor' : S.quest === 2 ? 'Both quests done' : left.length ? 'Smoke for Supper: ' + Object.keys(NEED).map(k => `${ITEMS[k].many} ${Math.min(S.pack[k] || 0, NEED[k])}/${NEED[k]}`).join(', ') : 'Smoke for Supper: take it all to Perrin';
   }
   let toastTimer; const toast = t => { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 3200); };
   function gain(skill, xp) { const a = level(S.xp[skill]); S.xp[skill] += xp; const b = level(S.xp[skill]); if (b > a) { toast(`${skill} level ${b}!`); api.cheer(); } return b > a; }
@@ -62,6 +67,11 @@ export function startGame(api) {
       return say(v.name, down ? 'Token? Good. Hop in, the current does most of the work.' : 'Back up to Mallowreed? Mind your feet, the planks are wet.', [[down ? 'Sail to Hasarock' : 'Sail to Mallowreed', () => api.sail(...(down ? [-43.5, 82.5, 'Hasarock quay'] : [-3.5, -127.5, 'Mallowreed']))], ['Stay here', close]]);
     }
     if (v.id === 'trade') return trade(v);
+    if (v.id === 'warden') {
+      if (!S.hunt) return say(v.name, 'The path through the Thornwood is overrun. Beat 3 bramblehogs for me, then Old Mossjaw at the far end. Bring cooked fish, and a copper sword if you can make one.', [["I'll clear it", () => { S.hunt = 1; save(); draw(); }], ['Not today', close]]);
+      if (S.hunt === 1 && S.hogs >= 3 && S.boss) return say(v.name, 'Quiet in there for the first time in years. You have earned this: 100 coins, and my thanks.', [['Thank you', () => { S.hunt = 2; S.pack.coin = has('coin') + 100; gain('Combat', 150); save(); draw(); toast('Quest complete: Thorns in the Path'); }]]);
+      return say(v.name, S.hunt === 2 ? 'Something always grows back in there. Visit whenever your sword gets restless.' : `Bramblehogs beaten: ${S.hogs} of 3. Mossjaw ${S.boss ? 'is beaten' : 'still sits at the far end'}. Eat before your health runs low.`);
+    }
     say(v.name, v.line);
   }
   const has = k => S.pack[k] || 0, listed = o => Object.entries(o).map(([k, n]) => count(k, n)).join(' + ');
@@ -72,16 +82,16 @@ export function startGame(api) {
     for (const t in TOOLS) if (!has(t)) choices.push([`Buy ${ITEMS[t].one} (${TOOL_COST})`, () => { if (has('coin') < TOOL_COST) return trade(v, `That is ${TOOL_COST} coins. You have ${has('coin')}. Cooked food and copperwork sell best.`); S.pack.coin -= TOOL_COST; S.pack[t] = 1; save(); draw(); trade(v, `One ${ITEMS[t].one}. You will notice the difference.`); }]);
     say(v.name, text || `I buy most things and sell good tools. A better tool works a third faster. You have ${count('coin', has('coin'))}.`, [...choices, ['Goodbye', close]]);
   }
-  const canMake = r => level(S.xp[r.skill]) >= r.lvl && Object.keys(r.from).every(k => has(k) >= r.from[k]);
+  const canMake = r => !(r.once && has(r.make)) && level(S.xp[r.skill]) >= r.lvl && Object.keys(r.from).every(k => has(k) >= r.from[k]);
   function bench(n) {
     const list = RECIPES[n.station], open = list.filter(canMake);
     say(n.station === 'cook' ? 'Cooking' : 'Smithing', list.map(r => { const name = ITEMS[r.make].one; return `${name[0].toUpperCase() + name.slice(1)}: ${listed(r.from)}${level(S.xp[r.skill]) < r.lvl ? ` (needs ${r.skill} level ${r.lvl})` : ''}.`; }).join(' '),
-      [...open.map(r => [`Make ${ITEMS[r.make].many}`, () => { act = { n, r, t: 0 }; toast('Working…'); }]), [open.length ? 'Not now' : 'Nothing to make yet', close]]);
+      [...open.map(r => [`Make ${r.once ? ITEMS[r.make].one : ITEMS[r.make].many}`, () => { act = { n, r, t: 0 }; toast('Working…'); }]), [open.length ? 'Not now' : 'Nothing to make yet', close]]);
   }
 
   function begin(n) { act = { n, t: 0 }; toast(`${n.kind === 'trout' ? 'Fishing' : n.kind === 'log' ? 'Chopping' : n.kind === 'ore' ? 'Mining' : 'Picking'}…`); }
   const stop = () => { act = null; };
-  function work(n) { if (n.station) { stop(); api.walkTo(n.to, () => bench(n)); return; } if (n.gone > 0) { toast(n.kind === 'log' ? 'Only a stump. Give it a moment.' : 'Nothing here yet.'); return; } stop(); api.walkTo(n.to, () => begin(n)); }
+  function work(n) { api.calm(); if (n.station) { stop(); api.walkTo(n.to, () => bench(n)); return; } if (n.gone > 0) { toast(n.kind === 'log' ? 'Only a stump. Give it a moment.' : 'Nothing here yet.'); return; } stop(); api.walkTo(n.to, () => begin(n)); }
   function update(dt, me, walking) {
     for (const n of NODES) if (n.gone > 0) { n.gone -= dt; if (n.gone <= 0) n.mesh.visible = true; }
     if (act && walking) stop();
@@ -103,10 +113,13 @@ export function startGame(api) {
       for (const n of STATIONS) { const d = Math.hypot(n.to[0] - me.x, n.to[1] - me.z); if (d < best - .4) { best = d; found = { label: n.label, go: () => work(n) }; } }
       for (const v of VILLAGERS) { const d = Math.hypot(v.x - me.x, v.z - me.z); if (d < best + .6) { best = d; found = { label: `Talk to ${v.name.split(',')[0]}`, go: () => talk(v) }; } }
     }
+    const foe = !act && $('talk').hidden && api.foe(); if (foe && (!found || foe.d < best)) found = foe;
     if (found?.label !== near?.label) { $('act').hidden = !found; $('act').textContent = found ? found.label : ''; } near = found;
   }
   $('act').onclick = () => { near?.go(); api.focus(); };
   $('pack').onclick = () => { const p = $('panel'); p.hidden = !p.hidden; $('pack').setAttribute('aria-expanded', !p.hidden); };
+  $('slots').onclick = e => { const b = e.target.closest('[data-eat]'); if (b) api.eat(b.dataset.eat); };
+  function slain(kind) { if (S.hunt === 1) { if (kind === 'hog') S.hogs = Math.min(3, S.hogs + 1); if (kind === 'boss') S.boss = 1; } }
   draw();
-  return { update, stop, talk, work, use: () => near?.go(), close, get acting() { return !!act; }, get talking() { return !$('talk').hidden; }, state: S };
+  return { toast, gain, count, slain, level: k => level(S.xp[k]), item: k => ITEMS[k].one, refresh() { save(); draw(); }, update, stop, talk, work, use: () => near?.go(), close, get acting() { return !!act; }, get talking() { return !$('talk').hidden; }, state: S };
 }
