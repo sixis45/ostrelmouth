@@ -1,10 +1,13 @@
-// Two original tunes, played live by the browser: a slow walk for the streets, a jig for the inn.
+// Three original tunes, played live by the browser: one for the village, one for the streets, a jig for the inn.
 const hz = n => { const [, l, a, o] = n.match(/([A-G])(#?)(\d)/); return 440 * 2 ** (({ C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[l] + (a ? 1 : 0) + 12 * (+o - 4) - 9) / 12); };
 const bars = s => s.split('|').map(b => b.trim().split(/\s+/).map(t => { const [n, d] = t.split(':'); return [n, +d]; }));
 export const TUNES = {
   street: { beat: 60 / 92, len: 3, pluck: [0, 1, 1.5, 2], drum: [0, 2],
     tune: bars('D5:2 F5:1|E5:1.5 D5:.5 C5:1|A4:2 C5:1|D5:3|F5:1 G5:1 A5:1|G5:1.5 E5:.5 C5:1|D5:1 B4:1 C5:1|A4:3|A5:2 G5:1|F5:1 E5:1 G5:1|E5:2 C5:1|D5:1 E5:1 F5:1|G5:1.5 F5:.5 D5:1|C5:1 E5:1 B4:1|C5:1 A4:1 C5:1|D5:3'),
     chords: 'Dm C Am Dm F C G Am F C Am Dm G C Am Dm'.split(' ') },
+  village: { beat: 60 / 104, len: 4, pluck: [0, 1, 2, 3], drum: [0, 2],
+    tune: bars('E5:1 G5:.5 A5:.5 G5:2|D5:1 C5:.5 E5:.5 A4:2|C5:1.5 D5:.5 F5:1 A5:1|G5:3 E5:1|E5:1 A5:.5 G5:.5 C5:2|F5:1 D5:1 C5:.5 A4:.5 F4:1|G4:1 C5:1 D5:.5 F5:.5 B4:1|C5:4|A5:1.5 F5:.5 C5:2|G5:1.5 D5:.5 E5:2|F5:1 C5:.5 D5:.5 A4:1 C5:1|D5:3 G4:1|E5:.5 D5:.5 G5:1 A5:2|F5:.5 E5:.5 C5:1 D5:2|G4:.5 B4:.5 F5:1 D5:1 E5:1|C5:4'),
+    chords: 'C Am F C C F G C F C F G Am F G C'.split(' ') },
   inn: { beat: 60 / 330, len: 6, pluck: [0, 2, 3, 5], drum: [0, 2, 3, 5],
     tune: bars('G4:1 B4:1 D5:1 C5:2 A4:1|B4:1 D5:1 G5:1 F5:2 D5:1|E5:1 C5:1 E5:1 D5:1 B4:1 G4:1|A4:2 C5:1 F4:3|G4:1 B4:1 D5:1 C5:2 A4:1|B4:1 D5:1 G5:1 F5:2 D5:1|E5:1 C5:1 E5:1 D5:1 B4:1 G4:1|A4:1 F4:1 A4:1 G4:3|D5:1 G5:1 F5:1 D5:2 B4:1|C5:1 E5:1 C5:1 A4:3|F5:1 A5:1 G5:1 E5:1 C5:1 D5:1|B4:1 A4:1 F4:1 G4:3'),
     chords: 'G G C F G G C G G Am F G'.split(' ') },

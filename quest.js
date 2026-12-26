@@ -1,0 +1,112 @@
+// Gathering, skills, the pack, talk, the first quest and the ferry.
+import { NODES, VILLAGERS, STATIONS } from './village.js';
+const $ = id => document.getElementById(id), KEY = 'hasarock-save';
+const ITEMS = {
+  trout: { one: 'trout', many: 'trout', skill: 'Fishing', verb: 'Fish', xp: 12, art: '<path d="M4 16q8-9 17-1l7-6v14l-7-5q-9 8-17-2z" fill="#7fa3a8"/><path d="M8 17q7 4 13 0" stroke="#e9d9ae" stroke-width="2" fill="none"/><circle cx="9" cy="14.500" r="1.500" fill="#221"/>' },
+  log: { one: 'willow log', many: 'willow logs', skill: 'Woodcutting', verb: 'Chop willow', xp: 10, art: '<path d="M7 10h16v12H7z" fill="#7a5a3c"/><ellipse cx="7" cy="16" rx="3.500" ry="6" fill="#5b4032"/><ellipse cx="23" cy="16" rx="3.500" ry="6" fill="#d9b98a"/><ellipse cx="23" cy="16" rx="1.500" ry="3" fill="#b08a5c"/>' },
+  leek: { one: 'leek', many: 'leeks', skill: 'Farming', verb: 'Pick leek', xp: 8, art: '<path d="M8 27l10-13 3 2L11 29z" fill="#f6f0dc"/><path d="M18 14L20 3l4 7 6-3-6 8-3 1z" fill="#5f9a5a"/>' },
+  ore: { one: 'copper ore', many: 'copper ore', skill: 'Mining', verb: 'Mine copper', xp: 12, art: '<path d="M4 22l5-12 9-3 9 8 1 9-9 3H9z" fill="#8c8577"/><path d="M11 13l4-1 1 4-4 1zM19 17l4 1-1 4-4-1z" fill="#4fa08a"/>' },
+  smoked: { one: 'smoked trout', many: 'smoked trout', art: '<path d="M4 16q8-9 17-1l7-6v14l-7-5q-9 8-17-2z" fill="#b8743a"/><path d="M11 12l3 7M16 11l3 7" stroke="#6e3f1c" stroke-width="2"/>' },
+  pie: { one: 'river pie', many: 'river pies', art: '<path d="M4 16h24l-4 9H8z" fill="#b8804a"/><path d="M3 16q13-12 26 0z" fill="#e0b061"/><path d="M12 13l2-2M18 13l2-2" stroke="#8a5a2c" stroke-width="2"/>' },
+  bell: { one: 'copper bell', many: 'copper bells', art: '<path d="M8 23q3-3 3-9 0-7 5-7t5 7q0 6 3 9z" fill="#c9793f"/><circle cx="16" cy="25" r="2.500" fill="#7a4522"/>' },
+  lamp: { one: 'copper lantern', many: 'copper lanterns', art: '<path d="M10 11h12v14H10z" fill="#ffd98a"/><path d="M8 25h16v3H8zM9 11l7-6 7 6zM15 11h2v14h-2z" fill="#a85f30"/>' },
+  coin: { one: 'coin', many: 'coins', art: '<ellipse cx="13" cy="20" rx="8" ry="5" fill="#b8862f"/><ellipse cx="18" cy="14" rx="8" ry="5" fill="#e6bd4e"/>' },
+  rod: { one: 'springy rod', many: 'springy rods', art: '<path d="M6 28L24 5" stroke="#7a5a3c" stroke-width="3"/><path d="M24 5v15" stroke="#f6f0dc"/>' },
+  axe: { one: 'keen axe', many: 'keen axes', art: '<path d="M8 28L20 8" stroke="#7a5a3c" stroke-width="3"/><path d="M15 6l9 3 1 9q-7-1-11-6z" fill="#8fa3a8"/>' },
+  pick: { one: 'hard pick', many: 'hard picks', art: '<path d="M9 28L18 9" stroke="#7a5a3c" stroke-width="3"/><path d="M6 11q11-9 21 4-11-5-21-4z" fill="#8fa3a8"/>' },
+  token: { one: 'ferry token', many: 'ferry tokens', art: '<circle cx="16" cy="16" r="10" fill="#c99a3d"/><path d="M9 18h14l-3 4h-8zM15 9h2v8h-2z" fill="#5b3a1c"/>' },
+};
+const RECIPES = {
+  cook: [{ make: 'smoked', from: { trout: 1 }, skill: 'Cooking', xp: 14, lvl: 1 }, { make: 'pie', from: { trout: 1, leek: 1 }, skill: 'Cooking', xp: 26, lvl: 3 }],
+  smith: [{ make: 'bell', from: { ore: 1, log: 1 }, skill: 'Smithing', xp: 18, lvl: 1 }, { make: 'lamp', from: { ore: 3 }, skill: 'Smithing', xp: 44, lvl: 3 }],
+};
+const PRICE = { trout: 2, log: 2, leek: 1, ore: 3, smoked: 5, pie: 11, bell: 9, lamp: 22 }, TOOLS = { rod: 'trout', axe: 'log', pick: 'ore' }, TOOL_COST = 40;
+const NEED = { trout: 3, log: 4, leek: 2 };
+const S = { pack: {}, xp: { Fishing: 0, Woodcutting: 0, Farming: 0, Mining: 0, Cooking: 0, Smithing: 0 }, quest: 0 };
+export const level = xp => 1 + Math.floor(Math.sqrt(xp / 14));
+const icon = k => `<svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true">${ITEMS[k].art}</svg>`;
+const count = (k, n) => `${n} ${n === 1 ? ITEMS[k].one : ITEMS[k].many}`;
+const missing = () => Object.keys(NEED).filter(k => (S.pack[k] || 0) < NEED[k]);
+
+export function startGame(api) {
+  let act = null, near = null;
+  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d) { for (const k in ITEMS) if (d.pack?.[k] > 0) S.pack[k] = Math.floor(d.pack[k]); for (const k in S.xp) if (d.xp?.[k] > 0) S.xp[k] = +d.xp[k]; if ([1, 2].includes(d.quest)) S.quest = d.quest; } } catch {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+  function draw() {
+    const kinds = Object.keys(ITEMS).filter(k => S.pack[k]);
+    $('slots').innerHTML = Array.from({ length: 16 }, (_, i) => { const k = kinds[i]; return `<li${k ? ` title="${ITEMS[k].one}"` : ''}>${k ? `${icon(k)}<b>${S.pack[k]}</b><span class="sr">${ITEMS[k].many}</span>` : ''}</li>`; }).join('');
+    $('skills').innerHTML = Object.entries(S.xp).map(([k, v]) => { const l = level(v), a = 14 * (l - 1) ** 2, b = 14 * l ** 2; return `<li><span>${k}</span><b>${l}</b><i><u style="width:${(v - a) / (b - a) * 100}%"></u></i></li>`; }).join('');
+    const left = missing();
+    $('goal').textContent = S.quest === 0 ? 'Talk to Perrin at Reed Manor' : S.quest === 2 ? 'Smoke for Supper: done' : left.length ? 'Smoke for Supper: ' + Object.keys(NEED).map(k => `${ITEMS[k].many} ${Math.min(S.pack[k] || 0, NEED[k])}/${NEED[k]}`).join(', ') : 'Smoke for Supper: take it all to Perrin';
+  }
+  let toastTimer; const toast = t => { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 3200); };
+  function gain(skill, xp) { const a = level(S.xp[skill]); S.xp[skill] += xp; const b = level(S.xp[skill]); if (b > a) { toast(`${skill} level ${b}!`); api.cheer(); } return b > a; }
+
+  function say(who, text, choices = [['Goodbye', close]]) {
+    $('speaker').textContent = who; $('speech').textContent = text; $('choices').replaceChildren(...choices.map(([t, f]) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { close(); f(); }; return b; }));
+    $('talk').hidden = false; $('choices').firstChild.focus({ preventScroll: true });
+  }
+  function close() { $('talk').hidden = true; api.focus(); }
+  function talk(v) {
+    if (v.id === 'cook') {
+      if (S.quest === 0) return say(v.name, 'The harvest supper is tonight and my smokehouse is stone cold. Could you fetch me 3 trout, 4 willow logs and 2 leeks?', [["I'll do it", () => { S.quest = 1; save(); draw(); say(v.name, 'Bless you. Trout by the ferry landing, willows along the river, and Tansy grows the leeks over the bridge.', [['On my way', close]]); }], ['Not today', close]]);
+      if (S.quest === 1) {
+        const left = missing(); if (left.length) return say(v.name, `Still short of ${left.map(k => count(k, NEED[k] - (S.pack[k] || 0))).join(' and ')}. The fire will wait. The guests may not.`, [["I'll be back", close]]);
+        return say(v.name, 'Look at that, the whole lot! Hand it over and we will have smoke by sundown.', [['Hand it over', () => { for (const k in NEED) S.pack[k] -= NEED[k]; S.pack.token = 1; S.quest = 2; S.pack.coin = (S.pack.coin || 0) + 25; for (const k of ['Fishing', 'Woodcutting', 'Farming']) gain(k, 60); save(); draw(); toast('Quest complete: Smoke for Supper'); say(v.name, 'Take this ferry token and 25 coins. Wilda will carry you down to Hasarock whenever you like. And come back hungry.', [['Thank you', close]]); }], ['Not yet', close]]);
+      }
+      return say(v.name, 'Best smoked trout in the valley, thanks to you. Pull up a chair.');
+    }
+    if (v.id === 'ferry' || v.id === 'ferry2') {
+      const down = v.id === 'ferry';
+      if (S.quest < 2) return say(v.name, down ? 'You need a token to ride. Perrin up at the manor gives them to people who help out. Or walk: follow the road south to the north gate.' : 'No token, no ride. Mallowreed is a fair walk, out of the north gate and up the road.');
+      return say(v.name, down ? 'Token? Good. Hop in, the current does most of the work.' : 'Back up to Mallowreed? Mind your feet, the planks are wet.', [[down ? 'Sail to Hasarock' : 'Sail to Mallowreed', () => api.sail(...(down ? [-43.5, 82.5, 'Hasarock quay'] : [-3.5, -127.5, 'Mallowreed']))], ['Stay here', close]]);
+    }
+    if (v.id === 'trade') return trade(v);
+    say(v.name, v.line);
+  }
+  const has = k => S.pack[k] || 0, listed = o => Object.entries(o).map(([k, n]) => count(k, n)).join(' + ');
+  function trade(v, text) {
+    const goods = Object.keys(PRICE).filter(has), made = ['smoked', 'pie', 'bell', 'lamp'].filter(has), worth = l => l.reduce((t, k) => t + PRICE[k] * has(k), 0);
+    const sell = l => () => { const w = worth(l); for (const k of l) S.pack[k] = 0; S.pack.coin = has('coin') + w; save(); draw(); trade(v, `${count('coin', w)} for the lot. Pleasure.`); };
+    const choices = []; if (made.length) choices.push([`Sell what you made (${worth(made)})`, sell(made)]); if (goods.length > made.length) choices.push([`Sell everything (${worth(goods)})`, sell(goods)]);
+    for (const t in TOOLS) if (!has(t)) choices.push([`Buy ${ITEMS[t].one} (${TOOL_COST})`, () => { if (has('coin') < TOOL_COST) return trade(v, `That is ${TOOL_COST} coins. You have ${has('coin')}. Cooked food and copperwork sell best.`); S.pack.coin -= TOOL_COST; S.pack[t] = 1; save(); draw(); trade(v, `One ${ITEMS[t].one}. You will notice the difference.`); }]);
+    say(v.name, text || `I buy most things and sell good tools. A better tool works a third faster. You have ${count('coin', has('coin'))}.`, [...choices, ['Goodbye', close]]);
+  }
+  const canMake = r => level(S.xp[r.skill]) >= r.lvl && Object.keys(r.from).every(k => has(k) >= r.from[k]);
+  function bench(n) {
+    const list = RECIPES[n.station], open = list.filter(canMake);
+    say(n.station === 'cook' ? 'Cooking' : 'Smithing', list.map(r => { const name = ITEMS[r.make].one; return `${name[0].toUpperCase() + name.slice(1)}: ${listed(r.from)}${level(S.xp[r.skill]) < r.lvl ? ` (needs ${r.skill} level ${r.lvl})` : ''}.`; }).join(' '),
+      [...open.map(r => [`Make ${ITEMS[r.make].many}`, () => { act = { n, r, t: 0 }; toast('Working…'); }]), [open.length ? 'Not now' : 'Nothing to make yet', close]]);
+  }
+
+  function begin(n) { act = { n, t: 0 }; toast(`${n.kind === 'trout' ? 'Fishing' : n.kind === 'log' ? 'Chopping' : n.kind === 'ore' ? 'Mining' : 'Picking'}…`); }
+  const stop = () => { act = null; };
+  function work(n) { if (n.station) { stop(); api.walkTo(n.to, () => bench(n)); return; } if (n.gone > 0) { toast(n.kind === 'log' ? 'Only a stump. Give it a moment.' : 'Nothing here yet.'); return; } stop(); api.walkTo(n.to, () => begin(n)); }
+  function update(dt, me, walking) {
+    for (const n of NODES) if (n.gone > 0) { n.gone -= dt; if (n.gone <= 0) n.mesh.visible = true; }
+    if (act && walking) stop();
+    if (act?.r) {
+      const { r } = act; act.t += dt; api.swing(act.n);
+      if (act.t > 1.4) { act.t = 0; for (const k in r.from) S.pack[k] -= r.from[k]; S.pack[r.make] = has(r.make) + 1; if (!gain(r.skill, r.xp)) toast(`+1 ${ITEMS[r.make].one}, +${r.xp} ${r.skill} xp`); save(); draw(); if (!canMake(r)) stop(); }
+    } else if (act) {
+      const { n } = act; act.t += dt; api.swing(n);
+      const it = ITEMS[n.kind], tool = Object.keys(TOOLS).find(t => TOOLS[t] === n.kind), wait = n.kind === 'leek' ? .8 : Math.max(1.3, 2.7 - level(S.xp[it.skill]) * .12) * (tool && has(tool) ? .67 : 1);
+      if (act.t > wait) {
+        act.t = 0; S.pack[n.kind] = (S.pack[n.kind] || 0) + 1; if (!gain(it.skill, it.xp)) toast(`+1 ${it.one}, +${it.xp} ${it.skill} xp`); save(); draw();
+        n.taken = (n.taken || 0) + 1; if (n.kind === 'leek' || (n.kind !== 'trout' && n.taken % 3 === 0)) { n.gone = n.kind === 'leek' ? 14 : 10; n.mesh.visible = false; stop(); }
+      }
+    }
+    // the closest thing to do, offered as a button
+    let best = 3.4, found = null;
+    if (!act && $('talk').hidden) {
+      for (const n of NODES) if (!(n.gone > 0)) { const d = Math.hypot(n.to[0] - me.x, n.to[1] - me.z); if (d < best) { best = d; found = { label: ITEMS[n.kind].verb, go: () => work(n) }; } }
+      for (const n of STATIONS) { const d = Math.hypot(n.to[0] - me.x, n.to[1] - me.z); if (d < best - .4) { best = d; found = { label: n.label, go: () => work(n) }; } }
+      for (const v of VILLAGERS) { const d = Math.hypot(v.x - me.x, v.z - me.z); if (d < best + .6) { best = d; found = { label: `Talk to ${v.name.split(',')[0]}`, go: () => talk(v) }; } }
+    }
+    if (found?.label !== near?.label) { $('act').hidden = !found; $('act').textContent = found ? found.label : ''; } near = found;
+  }
+  $('act').onclick = () => { near?.go(); api.focus(); };
+  $('pack').onclick = () => { const p = $('panel'); p.hidden = !p.hidden; $('pack').setAttribute('aria-expanded', !p.hidden); };
+  draw();
+  return { update, stop, talk, work, use: () => near?.go(), close, get acting() { return !!act; }, get talking() { return !$('talk').hidden; }, state: S };
+}

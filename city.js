@@ -1,6 +1,7 @@
 // Hasarock: the plan of the city, its geometry, and the grid people walk on.
 // x runs east, z runs south, 1 unit = 1 metre.
 import * as THREE from 'three';
+import { buildVillage, fitManor, vacant, LANES, LAND_RECT, MANOR, POND } from './village.js';
 
 /* ---------- helpers ---------- */
 let seed = 7411;
@@ -21,11 +22,11 @@ export const SQUARE = { x: 22, z: 14, r: 18 };
 const QUAY = 74, SEA = -1.5;
 const WALL = [[-78, 82], [-78, -25], [-58, -62], [-32, -78], [-10, -78], [40, -84], [84, -80], [104, -45], [100, -5], [78, 30], [78, 82]];
 const GATES = [{ x: 24, z: -82, ry: 0.12 }, { x: -78, z: 10, ry: Math.PI / 2 }, { x: 89, z: 12.5, ry: Math.PI / 2 - 0.56 }];
-const BRIDGES = [{ z: 12, w: 7, rise: 1.7 }, { z: -47, w: 6, rise: 1.7 }, { z: 40, w: 5, rise: 1.5 }, { z: 67, w: 8, rise: 1.2 }];
+const BRIDGES = [{ z: 12, w: 7, rise: 1.7 }, { z: -47, w: 6, rise: 1.7 }, { z: 40, w: 5, rise: 1.5 }, { z: 67, w: 8, rise: 1.2 }, { z: -146, w: 4, rise: 1 }];
 const ROADS = [
   { w: 6, p: [[-190, 26], [-110, 10], [-78, 10], [-45, 12], [-4, 12], [22, 14]] },
   { w: 6, p: [[22, 14], [55, 10], [89, 12.5], [125, 34], [190, 40]] },
-  { w: 6, p: [[40, -190], [24, -120], [24, -82], [20, -50], [22, 14]] },
+  { w: 6, p: [[44, -270], [30, -192], [22, -150], [24, -118], [24, -82], [20, -50], [22, 14]] },
   { w: 6, p: [[22, 14], [24, 45], [26, 68]] },
   { w: 9, p: [[-73, 68], [74, 68]] },
   { w: 5, p: [[21, -28], [36, -29], [48, -38], [64, -44]] },
@@ -34,10 +35,13 @@ const ROADS = [
   { w: 5, p: [[55, 10], [57, 40], [54, 67]] },
   { w: 4, p: [[-48, 40], [24, 40], [57, 40]] },
   { w: 4, p: [[22, -8], [44, -4], [55, 10]] },
+  ...LANES,
 ];
 export const PLACES = [
+  { id: 'village', name: 'Mallowreed', x: 16, z: -146, h: 13, far: 88, to: [23, -136], say: 'A farming village on the river. New arrivals start here.' },
+  { id: 'manor', name: 'Reed Manor', x: 60, z: -158, h: 17, to: [57, -158], say: 'Perrin the cook could use some help in the kitchen.' },
   { id: 'bell', name: 'Tidebell Tower', x: 22, z: 14, h: 37, to: [22, 23], say: 'The clock in the market square shows the hour you set.' },
-  { id: 'hold', name: 'Threehorn Hold', x: 64, z: -44, h: 48, to: [57, -41], say: 'Three towers on the hill, joined around one courtyard.' },
+  { id: 'hold', name: 'Threehorn Hold', x: 64, z: -44, h: 48, to: [59.5, -42.5], say: 'Three towers on the hill, joined around one courtyard.' },
   { id: 'abbey', name: 'Lantern Abbey', x: -61, z: -47, h: 31, to: [-46, -44], say: 'Twin spires and a round window on the west bank.' },
   { id: 'guild', name: "Weavers' Hall", x: 1, z: -8, h: 19, to: [6, 1], say: 'The cloth traders meet under the long blue roof.' },
   { id: 'dome', name: 'The Star House', x: 41, z: -14, h: 17, to: [38, -5], say: 'A copper dome with a slot cut for the telescope.' },
@@ -48,6 +52,7 @@ export const PLACES = [
   { id: 'light', name: 'Longmole Light', x: 60, z: 112, h: 31, to: [60, 103], say: 'Walk the mole to the lighthouse at its end.' },
 ];
 export const spots = [];            // open places on the roads where townsfolk stroll to
+export const villageSpots = [];
 export const lamps = [];            // lamp heads, for glow at night
 export const flames = [];
 const solids = [];                  // things you cannot walk through
@@ -76,20 +81,23 @@ export function land(x, z) {
   const river = Math.abs(x - riverX(z));
   if (river < 6.4) return -4;
   if (Math.abs(x) < 77.5 && z > QUAY + .3) return -4.5;
+  const pond = Math.hypot(x - POND.x, z - POND.z); if (pond < 10) return -3 * (1 - smooth(6, 10, pond));
   let h = HILL.top * (1 - smooth(19, 43, Math.hypot(x - HILL.x, z - HILL.z)));
   const out = Math.max(Math.abs(x) - 105, -z - 90, 0);
   if (out > 0) {
     const flat = smooth(9, 45, river) * smooth(4, 26, roadEdge(x, z));
-    h += flat * (smooth(0, 60, out) * 7 * noise(x / 32, z / 32) + smooth(40, 330, out) * 62 * noise(x / 75 + 9, z / 75)) * smooth(60, 5, z);
+    h += flat * (smooth(0, 60, out) * 7 * noise(x / 32, z / 32) + smooth(40, 330, out) * 62 * noise(x / 75 + 9, z / 75)) * smooth(60, 5, z) * smooth(2, 42, Math.hypot(Math.max(LAND_RECT[0] - x, 0, x - LAND_RECT[1]), Math.max(LAND_RECT[2] - z, 0, z - LAND_RECT[3])));
   }
   if (Math.abs(x) >= 77.5) h = h * smooth(78, 50, z) - 5 * smooth(64, 96, z);
   return h;
 }
 // Raised surfaces to walk on above water
-export const INN = { x0: 40.3, x1: 51.7, z0: 18.3, z1: 33.7 };
-export const inInn = (x, z) => x > 40.6 && x < 51.4 && z > 18.6 && z < 33.4;
+// buildings you can walk into, both 11 m deep and 15 m wide with the door facing west
+export const ROOMS = [{ x: 46, z: 26 }, MANOR];
+export const roomAt = (x, z) => ROOMS.findIndex(r => Math.abs(x - r.x) < 5.4 && Math.abs(z - r.z) < 7.4);
 const decks = [
-  { ...INN, y: () => .14 },
+  ...ROOMS.map(r => ({ x0: r.x - 5.7, x1: r.x + 5.7, z0: r.z - 7.7, z1: r.z + 7.7, y: () => .14 })),
+  { x0: -7, x1: -1, z0: -130, z1: -126, y: () => .12 },
   ...BRIDGES.map(b => { const cx = riverX(b.z); return { x0: cx - 11, x1: cx + 11, z0: b.z - b.w / 2, z1: b.z + b.w / 2, y: x => .15 + b.rise * (1 - ((x - cx) / 11) ** 2) }; }),
   { x0: 57.2, x1: 62.8, z0: 73, z1: 118, y: () => .15 },
   { x0: 53, x1: 67, z0: 105, z1: 119, y: () => .15 },
@@ -222,13 +230,16 @@ export function buildCity() {
   {
     const line = [0]; let st = 1.25;
     while (line[line.length - 1] < 560) { const v = line[line.length - 1]; if (v > 124) st *= 1.16; line.push(v + st); }
-    const ax = [...line.slice(1).reverse().map(v => -v), ...line], n = ax.length, pos = [], col = [], idx = [];
+    const north = [0]; st = 1.25; while (north[north.length - 1] < 560) { const v = north[north.length - 1]; if (v > 198) st *= 1.2; north.push(v + st); }
+    const ax = [...line.slice(1).reverse().map(v => -v), ...line], az = [...north.slice(1).reverse().map(v => -v), ...line], n = ax.length, nz = az.length, pos = [], col = [], idx = [];
     const paint = (c, k) => C.lerp(new THREE.Color(c), k);
-    for (const z of ax) for (const x of ax) {
+    for (const z of az) for (const x of ax) {
       const y = land(x, z), e = roadEdge(x, z), town = inCity(x, z), nn = noise(x / 9, z / 9), far = Math.abs(x) > 135 || Math.abs(z) > 135;
       C.set('#7fa650'); paint('#5f8f45', nn);
       if (town) paint('#a89a6a', .35 + .25 * nn);
       else if (!far && z > -60 && z < 50 && Math.abs(x) > 108) { const f = Math.floor((x + 500) / 17) * 7 + Math.floor((z + 500) / 21) * 3; paint(['#d9b95c', '#8aa84a', '#a57c4c', '#c9c266'][f % 4], .75); }
+      if (Math.hypot(x - 23, z + 143) < 10) paint('#b99a6c', .85);
+      if (x > -72 && x < -57 && z > -139 && z < -117) paint('#c9a95a', .7);
       if (y > 14) paint('#8c8577', smooth(16, 42, y) * .8);
       if (Math.abs(x) > 77 && z > 52) paint('#e6d3a0', smooth(54, 68, z));
       if (y < SEA) C.set(y < -3 ? '#6e8a73' : '#c5b88a');
@@ -238,7 +249,7 @@ export function buildCity() {
       muted(C, .3); const j = .93 + hash(x, z) * .14;
       pos.push(x, y, z); col.push(C.r * j, C.g * j, C.b * j);
     }
-    for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; idx.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
+    for (let j = 0; j < nz - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; idx.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })); m.receiveShadow = true; group.add(m);
@@ -412,23 +423,31 @@ export function buildCity() {
   }
 
   /* The Gilded Eel */
-  // Ground floor is cut at 1.3 m: everything above sits in `inn.lid` and is hidden while you are inside.
-  const inn = {};
-  {
-    const U = new Mesher(), V = new Mesher(), F = new Mesher(), wall = '#e3a988', X = 46, Z = 26, R = -Math.PI / 2, all = [M, G, U, V, F];
-    all.forEach(m => m.at(X, 0, Z, R));
-    M.box(0, -1, 0, 15.4, 1.12, 11.4, STONE2);
+  // Ground floor is cut at 1.3 m: everything above sits in a `lid` that is hidden while you are inside.
+  const lids = [], F = new Mesher();
+  function shell({ x: X, z: Z }, { wall, stone, tile, sign, thick = STONE2 }) {
+    const U = new Mesher(), V = new Mesher(), R = -Math.PI / 2; [M, G, U, V, F].forEach(m => m.at(X, 0, Z, R)); lids[ROOMS.findIndex(r => r.x === X)] = [U, V];
+    M.box(0, -1, 0, 15.4, 1.12, 11.4, thick);
     for (let i = 0; i < 15; i++) M.box(-7 + i, .1, 0, .96, .04, 10.8, i % 2 ? PLANK : '#8b6846');
     // [centre x, centre z, width, depth] of each wall; the door is a 2 m gap in the front
-    for (const [x, z, w, d] of [[-4.25, 5.5, 6.5, .4], [4.25, 5.5, 6.5, .4], [0, -5.5, 15, .4], [-7.5, 0, .4, 11.2], [7.5, 0, .4, 11.2]]) { M.box(x, 0, z, w, 1.3, d, STONE).box(x, 1.3, z, w + .04, .04, d + .04, WOOD); U.box(x, 1.3, z, w, 1.75, d, wall); solid(M, x, z, w, d, 1.3); }
+    for (const [x, z, w, d] of [[-4.25, 5.5, 6.5, .4], [4.25, 5.5, 6.5, .4], [0, -5.5, 15, .4], [-7.5, 0, .4, 11.2], [7.5, 0, .4, 11.2]]) { M.box(x, 0, z, w, 1.3, d, stone).box(x, 1.3, z, w + .04, .04, d + .04, WOOD); U.box(x, 1.3, z, w, 1.75, d, wall); solid(M, x, z, w, d, 1.3); }
     U.box(0, 2.5, 5.5, 2.1, .5, .5, WOOD); for (const k of [-1, 1]) { M.box(k * 1.05, 0, 5.5, .22, 1.3, .55, WOOD); U.box(k * 1.05, 1.3, 5.5, .22, 1.4, .55, WOOD); }
     M.box(-1.15, .1, 6.5, .14, 2.3, 1.7, '#c99a3d').box(0, -.2, 6.3, 3, .3, 1.6, STONE2);
     const pane = (x, y, z, side) => { U.box(x, y - .1, z, side ? .16 : 1.2, 1.4, side ? 1.2 : .16, WOOD); V.box(x, y, z, side ? .5 : .95, 1.15, side ? .95 : .5, '#ffd58a'); };
     for (const x of [-5.4, -3, 3, 5.4]) pane(x, 1.5, 5.5);
-    U.box(0, 3, 0, 16, 5.4, 12, wall); for (const y of [2.9, 5.6, 8.3]) U.box(0, y, 0, 16.2, .26, 12.2, WOOD);
-    for (let f = 0; f < 2; f++) for (let i = 0; i < 6; i++) { const x = -6.6 + i * 2.64, y = 3.9 + f * 2.7; pane(x, y, 5.95); pane(x, y, -5.95); U.box(x - 1.32, 3 + f * 2.7, 6, .2, 2.7, .2, WOOD); if (i < 3) for (const k of [-1, 1]) pane(k * 7.95, y, -3.4 + i * 3.4, true); }
-    U.roof(0, 8.4, 0, 16, 6, 12, '#46637f', wall, .6).box(-6.9, 8.4, 0, 1.6, 7, 1.8, STONE2).box(-6.9, 15.4, 0, 2, .3, 2.2, DARK);
-    U.box(3, 3.3, 7, .14, .14, 2.2, DARK).box(3, 1.9, 7.3, .12, 1.4, 1.4, '#2f7f86').box(3, 2.4, 7.3, .2, .35, 1, '#f2d27a');
+    U.box(0, 3, 0, 16, 5.4, 12, wall); for (const y of [2.9, 5.6, 8.3]) U.box(0, y, 0, 16.2, .26, 12.2, sign ? WOOD : stone);
+    for (let f = 0; f < 2; f++) for (let i = 0; i < 6; i++) { const x = -6.6 + i * 2.64, y = 3.9 + f * 2.7; pane(x, y, 5.95); pane(x, y, -5.95); if (sign) U.box(x - 1.32, 3 + f * 2.7, 6, .2, 2.7, .2, WOOD); if (i < 3) for (const k of [-1, 1]) pane(k * 7.95, y, -3.4 + i * 3.4, true); }
+    U.roof(0, 8.4, 0, 16, 6, 12, tile, wall, .6).box(-6.9, 8.4, 0, 1.6, 7, 1.8, STONE2).box(-6.9, 15.4, 0, 2, .3, 2.2, DARK);
+    if (sign) U.box(3, 3.3, 7, .14, .14, 2.2, DARK).box(3, 1.9, 7.3, .12, 1.4, 1.4, '#2f7f86').box(3, 2.4, 7.3, .2, .35, 1, '#f2d27a');
+    else { // porch and ivy
+      for (const k of [-1, 1]) U.box(k * 1.9, 1.3, 7.2, .35, 1.6, .35, stone), M.box(k * 1.9, 0, 7.2, .35, 1.3, .35, stone), solid(M, k * 1.9, 7.2, .3, .3, .1); U.roof(0, 2.9, 6.7, 4.6, 1.4, 2.4, tile, wall, .2);
+      for (let i = 0; i < 26; i++) U.box(-7.4 + (i % 5) * .7 + (i % 3) * .2, 3 + Math.floor(i / 5) * .95, 6.05, .75, .85, .14, i % 2 ? '#4f8a3c' : '#639a3f');
+    }
+  }
+  fitManor((shell(MANOR, { wall: '#d8c3a0', stone: '#b9b3a3', tile: '#7d4a3e' }), { M, F, solid, flames, room: MANOR }));
+  /* the inn */
+  {
+    const X = 46, Z = 26; shell(ROOMS[0], { wall: '#e3a988', stone: STONE, tile: '#46637f', sign: true });
     // hearth
     M.box(-6.9, .1, 0, 1, 1.2, 3.4, STONE2).box(-6.9, 1.3, 0, 1, .2, 3.6, DARK).box(-6.3, .12, 0, .6, .12, 2.6, DARK); solid(M, -6.8, 0, 1.4, 3.6, 1.4);
     M.box(-6.36, .15, 0, .1, .95, 1.9, '#26201d').box(-6.2, .24, 0, .4, .22, 1.3, WOOD);
@@ -450,7 +469,7 @@ export function buildCity() {
     }
     flames.push([X, 1.1, Z - 5.7]);
     M.at(43.6, .14, 20.6, -.5).box(.05, 1.02, .42, .46, .5, .2, '#c98a45', .6).box(.05, 1.18, .53, .14, .14, .02, '#3a2a22').box(.05, 1.5, .44, .09, .62, .08, WOOD).box(.05, 2.1, .4, .16, .16, .1, WOOD);
-    inn.lid = new THREE.Group(); inn.parts = [U, V, F]; for (let k = -2; k < 3; k++) spots.push([44, 26 + k * .5]);
+    for (let k = -2; k < 3; k++) spots.push([44, 26 + k * .5]);
   }
 
   /* Longmole Light */
@@ -482,14 +501,16 @@ export function buildCity() {
     }
   }
   /* two farms outside */
-  for (const [x, z, ry] of [[-118, -2, .3], [122, 12, -.6], [44, -112, -1.4]]) house(x, z, ry, 9, 6.5, 2, { roof: '#6e4258' });
+  for (const [x, z, ry] of [[-118, -2, .3], [122, 12, -.6]]) house(x, z, ry, 9, 6.5, 2, { roof: '#6e4258' });
+
+  buildVillage({ M, G, house, win, solid, Mesher, group, moving, lamps, riverX });
 
   /* lamps, crates, trees */
   const crowded = (x, z, r) => solids.some(s => { const dx = x - s.x, dz = z - s.z, c = Math.cos(s.ry), n = Math.sin(s.ry); return Math.abs(dx * c - dz * n) < s.w / 2 + r && Math.abs(dx * n + dz * c) < s.d / 2 + r; });
   for (const r of ROADS) for (let i = 1, k = 0; i < r.p.length; i++) {
     const [ax, az] = r.p[i - 1], [bx, bz] = r.p[i], len = Math.hypot(bx - ax, bz - az);
     for (let t = 5; t < len; t += 6) {
-      const x = ax + (bx - ax) * t / len, z = az + (bz - az) * t / len; if (!inCity(x, z)) continue;
+      const x = ax + (bx - ax) * t / len, z = az + (bz - az) * t / len; if (!inCity(x, z)) { if (z < -100 && z > -186) villageSpots.push([x, z]); continue; }
       spots.push([x, z]);
       if (k++ % 2) continue;
       const s = k % 4 < 2 ? 1 : -1, lx = x - (bz - az) / len * s * (r.w / 2 + .15), lz = z + (bx - ax) / len * s * (r.w / 2 + .15);
@@ -508,12 +529,12 @@ export function buildCity() {
   for (let i = 0, n = 0; i < 6000 && n < 620; i++) {
     const inside = n < 110, x = inside ? -76 + rnd() * 176 : -240 + rnd() * 480, z = inside ? -80 + rnd() * 150 : -240 + rnd() * 300;
     if (inside !== inCity(x, z) || roadEdge(x, z) < 1.8 || Math.abs(x - riverX(z)) < 9.5 || land(x, z) < -.2 || wallDist(x, z) < 5 || crowded(x, z, 2) || (inside && keepClear.some(k => Math.hypot(x - k[0], z - k[1]) < k[2] * .85))) continue;
-    if (!inside && ((z > 48) || (Math.abs(x) > 108 && Math.abs(x) < 136 && z > -60 && z < 50) || noise(x / 28, z / 28) < .45)) continue;
+    if (!inside && (!vacant(x, z) || (z > 48) || (Math.abs(x) > 108 && Math.abs(x) < 136 && z > -60 && z < 50) || noise(x / 28, z / 28) < .45)) continue;
     n++; tree(x, z, inside ? .85 : 1.3); solid(M, 0, 0, .7, .7, .1);
   }
 
   /* ships */
-  moving.ships = [];
+  moving.ships ??= [];
   const ship = (x, z, ry, s, sail) => {
     const S = new Mesher(), hull = '#7a4b38', secs = [[-7, 1.6, 2.6], [-4, 2.3, 1.7], [0, 2.5, 1.4], [4, 1.9, 1.7], [7.6, .1, 2.6]], m = [0, 1, 0];
     for (let i = 1; i < 5; i++) { const [a, w, h] = secs[i - 1], [b, v, k] = secs[i]; for (const q of [-1, 1]) { S.quad([a, -1.4, q * w * .5], [b, -1.4, q * v * .5], [b, k, q * v], [a, h, q * w], hull, m); S.quad([a, h - .1, q * w * 1.02], [b, k - .1, q * v * 1.02], [b, k + .35, q * v * 1.02], [a, h + .35, q * w * 1.02], '#e6bd6e', m); } S.quad([a, 1, -w * .9], [b, 1, -v * .9], [b, 1, v * .9], [a, 1, w * .9], PLANK, [0, 0, 0]); }
@@ -526,18 +547,18 @@ export function buildCity() {
 
   const city = M.mesh(new THREE.MeshLambertMaterial({ vertexColors: true })); group.add(city);
   const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true }), glow = G.mesh(glowMat); glow.castShadow = glow.receiveShadow = false; group.add(glow);
-  const [lidM, lidG, fire] = inn.parts; inn.lid.add(lidM.mesh(city.material), lidG.mesh(glowMat)); inn.lid.children[1].castShadow = false; group.add(inn.lid);
-  moving.fire = fire.mesh(new THREE.MeshBasicMaterial({ vertexColors: true })); moving.fire.castShadow = false; group.add(moving.fire);
-  return { group, lid: inn.lid, moving, glowMat, homes: homes.length, tris: M.pos.length / 9 };
+  const covers = lids.map(([U, V]) => { const g = new THREE.Group(), glass = V.mesh(glowMat); glass.castShadow = false; g.add(U.mesh(city.material), glass); group.add(g); return g; });
+  moving.fire = F.mesh(new THREE.MeshBasicMaterial({ vertexColors: true })); moving.fire.castShadow = false; group.add(moving.fire);
+  return { group, lids: covers, moving, glowMat, homes: homes.length, tris: M.pos.length / 9 };
 }
 
 /* ---------- walking grid ---------- */
-export const N = 300, HALF = 150;
+export const N = 400, HALF = 200;
 export const shut = new Uint8Array(N * N), tops = new Float32Array(N * N).fill(-99);
 export const cell = (x, z) => { const i = Math.floor(x + HALF), j = Math.floor(z + HALF); return i < 0 || j < 0 || i >= N || j >= N ? -1 : j * N + i; };
 export const mid = c => [c % N - HALF + .5, Math.floor(c / N) - HALF + .5];
 export function buildGrid() {
-  for (let c = 0; c < N * N; c++) { const [x, z] = mid(c); if (ground(x, z) < -.6 || Math.max(Math.abs(x), Math.abs(z)) > 146) shut[c] = 1; }
+  for (let c = 0; c < N * N; c++) { const [x, z] = mid(c); if (ground(x, z) < -.6 || Math.abs(x) > 146 || z > 146 || z < -192) shut[c] = 1; }
   for (const s of solids) {
     const R = Math.hypot(s.w, s.d) / 2 + 1, co = Math.cos(s.ry), si = Math.sin(s.ry);
     for (let z = Math.floor(s.z - R) + .5; z < s.z + R; z++) for (let x = Math.floor(s.x - R) + .5; x < s.x + R; x++) {
@@ -550,14 +571,17 @@ export function buildGrid() {
   for (let i = 0; i < q.length; i++) for (const d of [1, -1, N, -N]) { const c = q[i] + d; if (!seen[c] && !shut[c]) { seen[c] = 1; q.push(c); } }
   for (let c = 0; c < N * N; c++) if (!seen[c]) shut[c] = 1;
 }
-// Inside the inn the roof is gone, so the camera and clicks must ignore it too
-const innTops = [];
-export function openInn(inside) {
-  if (!innTops.length) for (let z = 18.5; z < 34; z++) for (let x = 40.5; x < 52; x++) { const c = cell(x, z); innTops.push([c, tops[c]]); }
-  for (const [c, t] of innTops) tops[c] = inside ? t : 10;
+// Inside a building the roof is gone, so the camera and clicks must ignore it too
+const roomTops = ROOMS.map(() => []);
+export function openRoom(open) {
+  ROOMS.forEach((r, i) => {
+    const list = roomTops[i];
+    if (!list.length) for (let z = r.z - 7.5; z < r.z + 8; z++) for (let x = r.x - 5.5; x < r.x + 6; x++) { const c = cell(x, z); list.push([c, tops[c]]); }
+    for (const [c, t] of list) tops[c] = i === open ? t : 10;
+  });
 }
 export function nearestOpen(x, z) {
-  let best = -1, bd = 1e9; const c = cell(clamp(x, -145, 145), clamp(z, -145, 145)); if (!shut[c]) return c;
+  let best = -1, bd = 1e9; const c = cell(clamp(x, -145, 145), clamp(z, -191, 145)); if (!shut[c]) return c;
   for (let r = 1; r < 60 && best < 0; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
     if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; const k = cell(x + i, z + j); if (k >= 0 && !shut[k] && i * i + j * j < bd) { bd = i * i + j * j; best = k; }
   }

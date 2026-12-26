@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Hasarock</title>
-<meta name="claude:search" content="Hasarock is an original low-poly medieval harbour city in 3D, in the chunky style of old online fantasy games. Turn the whole city from above, or walk its streets, bridges and quay as a small character, talk to townsfolk, step inside the inn, hear original medieval music, pick landmarks to visit and change the hour from day to lamplit night.">
+<meta name="claude:search" content="Hasarock is an original low-poly medieval harbour city in 3D, in the chunky style of old online fantasy games. Turn the whole city from above, or walk its streets, bridges and quay as a small character, talk to townsfolk, fish, chop, mine, farm, cook, smith and trade from a starter village, do a first quest, step inside the inn, hear original medieval music, pick landmarks to visit and change the hour from day to lamplit night.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@700&family=Grenze:wght@400;600&display=swap">
 <style>
@@ -21,7 +21,7 @@ h1{margin:0;font:700 clamp(38px,6vw,64px)/.95 "Grenze Gotisch",Georgia,serif;tex
 #bar{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:16px 20px;background:var(--stone);border-top:4px solid #2a251f;box-shadow:inset 0 3px 0 #ffffff2e}
 button,select{font:inherit;min-height:44px;border:2px solid #2a251f;border-radius:0;box-shadow:var(--bevel);cursor:pointer}
 #walk{background:var(--coral);color:#2a0f08;padding:0 20px}
-#music{background:#4a4339;color:var(--pale);padding:0 14px}#music[aria-pressed=false]{color:#b3a788}
+#pack,#music{background:#4a4339;color:var(--pale);padding:0 14px}#music[aria-pressed=false]{color:#b3a788}
 select{font-size:17px;background:#4a4339;color:var(--pale);padding:0 12px}
 #bar label{display:flex;align-items:center;gap:12px;flex:1 1 220px;max-width:460px}
 #time{flex:1;height:44px;margin:0;accent-color:var(--coral);cursor:pointer}
@@ -35,7 +35,17 @@ select{font-size:17px;background:#4a4339;color:var(--pale);padding:0 12px}
 #load{position:fixed;inset:0;display:grid;place-items:center;background:var(--deep);font-size:22px;text-align:center;padding:20px}
 .ready #load{display:none}
 :focus-visible{outline:3px solid var(--coral);outline-offset:3px}#walk:focus-visible{outline-color:#fff}
-@media(max-width:640px){#bar{padding:10px 12px;gap:8px}#walk,select{flex:1 1 30%;padding:0 8px}#bar label{flex-basis:100%}#hint{left:12px;bottom:122px;font-size:15px}#note{bottom:165px}header{left:14px}}
+h2{margin:0;font-size:20px;line-height:1.2}ul{list-style:none;margin:0;padding:0}.sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#panel[hidden],#talk[hidden],#act[hidden],#toast[hidden]{display:none}
+#goal{position:fixed;left:20px;top:calc(clamp(38px,6vw,64px) + 24px);margin:0;padding:3px 10px;background:#37322bd9;pointer-events:none;max-width:calc(100vw - 270px)}[data-mode=view] #goal,[data-mode=view] #act{display:none}
+#panel,#talk{position:fixed;background:var(--pale);color:var(--deep);border:7px solid #6a6152;outline:3px solid #2a251f;padding:14px 16px}
+#panel{right:16px;bottom:96px;width:264px}#slots{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0 14px}#slots li{position:relative;aspect-ratio:1;display:grid;place-items:center;background:#cbb888;box-shadow:inset 2px 2px 0 #0003}#slots b{position:absolute;right:3px;bottom:0;font-size:15px}
+#skills{display:grid;grid-template-columns:1fr 1fr;column-gap:14px}#skills li{display:grid;grid-template-columns:1fr auto;padding-top:6px}#skills i{grid-column:1/-1;height:8px;background:#b8a472}#skills u{display:block;height:100%;background:#3f7f86}
+#talk{left:50%;bottom:104px;transform:translateX(-50%);width:min(520px,calc(100vw - 32px));z-index:2}#speech{margin:6px 0 12px;font-size:19px;font-weight:400}#choices{display:flex;flex-wrap:wrap;gap:8px}#choices button{background:#4a4339;color:var(--pale);padding:0 16px}
+#act{position:fixed;left:50%;bottom:146px;transform:translateX(-50%);background:var(--pale);color:var(--deep);padding:0 22px;font-size:19px}
+#toast{position:fixed;left:50%;top:24%;transform:translateX(-50%);margin:0;padding:6px 16px;background:#37322be6;font-size:20px;white-space:nowrap;pointer-events:none}
+#fade{position:fixed;inset:0;background:#1a1713;opacity:0;pointer-events:none;transition:opacity .6s}#fade.on{opacity:1}
+@media(max-width:640px){#goal{left:14px;font-size:15px;max-width:calc(100vw - 150px)}#panel,#talk{bottom:176px}#panel{z-index:1}#act{bottom:188px}#bar{padding:10px 12px;gap:8px}#walk,select{flex:1 1 30%;padding:0 8px}#bar label{flex-basis:100%}#hint{left:12px;bottom:122px;font-size:15px}#note{bottom:165px}header{left:14px}}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
 </head>
@@ -47,11 +57,18 @@ select{font-size:17px;background:#4a4339;color:var(--pale);padding:0 12px}
 <p id="note" role="status" hidden><span id="who"></span><span id="what"></span></p>
 <p id="hint"></p>
 <div id="bar">
-  <button id="walk">Walk the streets</button>
+  <button id="walk">Start walking</button>
   <select id="place" aria-label="Go to a place"><option value="">Go to a place</option></select>
+  <button id="pack" aria-expanded="false" aria-controls="panel">Pack</button>
   <button id="music" aria-pressed="true">Music on</button>
   <label><span id="clock">16:48</span><input id="time" type="range" min="0" max="24" step="0.05" value="16.8" aria-label="Hour of the day"></label>
 </div>
+<p id="goal"></p>
+<p id="toast" role="status" hidden></p>
+<button id="act" hidden></button>
+<section id="panel" aria-label="Pack and skills" hidden><h2>Pack</h2><ul id="slots"></ul><h2>Skills</h2><ul id="skills"></ul></section>
+<section id="talk" role="dialog" aria-labelledby="speaker" hidden><h2 id="speaker"></h2><p id="speech"></p><div id="choices"></div></section>
+<div id="fade"></div>
 <div id="load">Raising the city walls…</div>
 <script type="module" src="main.js"></script>
 </body>
