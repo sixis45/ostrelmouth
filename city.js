@@ -1,4 +1,4 @@
-// Ostrelmouth: the plan of the city, its geometry, and the grid people walk on.
+// Hasarock: the plan of the city, its geometry, and the grid people walk on.
 // x runs east, z runs south, 1 unit = 1 metre.
 import * as THREE from 'three';
 

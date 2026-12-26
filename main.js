@@ -1,4 +1,4 @@
-// Ostrelmouth: light, townsfolk, camera and controls.
+// Hasarock: light, townsfolk, camera and controls.
 import * as THREE from 'three';
 import { buildCity, buildGrid, ground, route, nearestOpen, mid, cell, shut, tops, PLACES, spots, lamps, flames, rnd, N, HALF, openInn, inInn } from './city.js';
 import { play, setTune } from './music.js';
